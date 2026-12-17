@@ -50,4 +50,11 @@ Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn 
 
 Ba người phụ trách analyzer có thể thực nghiệm độc lập ngay khi phương pháp của mình trả kết quả. CLI chọn module qua `--analyzers`; chủ module cần ghi rõ cấu hình của từng biến thể. Chạy stub chỉ kiểm tra luồng, không phải kết quả thực nghiệm.
 
+### Nộp kết quả benchmark: ZIP trên Google Drive, không nộp lên Git
+
+1. Mở thư mục chung [Project - CS232 trên Google Drive](https://drive.google.com/drive/folders/1F-kNaT3pwP8EHAENdsTv8K6cTu-Wffyc?usp=sharing). Ngay trong đó, chọn **Mới → Thư mục** và đặt **đúng tên của mình**: `Khánh Vi`, `Thành Huy`, `Hưng Hoàng` hoặc `Gia Huy`. Nếu đã có thư mục mang tên mình thì dùng lại. Nếu không có quyền tạo thư mục hoặc tải tệp lên, hãy xin quyền chỉnh sửa từ chủ thư mục.
+2. **Mỗi lần chạy, đóng gói toàn bộ kết quả thành một tệp `.zip`.** Gói phải có báo cáo JSON gốc, bảng CSV tổng hợp và ghi chú tái lập (lệnh chạy, mã commit, phiên bản dataset, danh sách mẫu test, cấu hình, ngưỡng, seed và mã checkpoint nếu có). Đính kèm các đầu ra thực tế của lần chạy: log, biểu đồ, heatmap/mask dự đoán, phân tích ca sai và báo cáo PDF nếu đã tạo. Không đóng gói dataset gốc, ảnh bị hạn chế chia sẻ, `.env` hoặc thông tin đăng nhập.
+3. Đặt tên ZIP theo `<module>_<dataset>_<run_id>.zip` để không ghi đè lần chạy trước. **Tải nguyên tệp ZIP** vào thư mục cá nhân, không tải từng file rời. Ví dụ: `Project - CS232/Khánh Vi/jpeg_struct_casia2_<run_id>.zip`. Kiểm tra nhóm mở được liên kết tới tệp trước khi bàn giao.
+4. **Git lưu mã nguồn, cấu hình và tài liệu; Drive lưu kết quả đầy đủ.** Giữ bản kết quả local trong `outputs/`. Trong PR, chỉ ghi `run_id`, kết luận ngắn và liên kết Drive tới đúng tệp ZIP; không commit ZIP, log, ảnh kết quả hay cả thư mục `outputs/`.
+
 **Cách ghép nhánh:** Mỗi người sửa module và file test riêng. Ba analyzer đã có tên trong registry nên không cần sửa registry khi thay phần triển khai. Nếu cần đổi hợp đồng `core/`, cấu hình dùng chung hoặc quy cách dataset, thống nhất qua một PR riêng trước khi các nhánh sử dụng thay đổi đó.
