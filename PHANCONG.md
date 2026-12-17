@@ -35,4 +35,19 @@ Các đầu ra dưới đây là **mục tiêu bàn giao**, chưa phải tính n
 | **3 · Hưng Hoàng** | `analyzers/ai_deep/` | Khảo sát phổ FFT và tín hiệu SRM, phát triển mạng phân đoạn hai nhánh RGB–tần số cho AI inpainting. Bàn giao bản đồ xác suất cùng kích thước ảnh và so sánh hai nhánh với từng nhánh riêng trên cùng tập kiểm thử. |
 | **4 · Gia Huy** | `fusion/`, `attacks/`, `reporting/`, `benchmarks/`, `app/` | Hợp nhất bằng chứng từ ba module; đo thay đổi sau nén JPEG, resize, chụp lại màn hình, thêm nhiễu, làm mờ và chỉnh màu. Bàn giao quyết định hợp nhất, bảng benchmark so với ảnh chưa biến đổi, giao diện demo và báo cáo PDF. |
 
+### Nhiệm vụ bắt buộc: tự chạy và giải thích thực nghiệm
+
+Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn giao mã nguồn. Trước khi chạy, cả nhóm chốt phiên bản dữ liệu và danh sách `sample_id` của tập test. Chọn ngưỡng trên tập validation; không điều chỉnh theo kết quả test.
+
+| Người thực hiện | Thực nghiệm và câu hỏi cần trả lời |
+|---|---|
+| **Khánh Vi** | Trên các tệp JPEG của **CASIA v2.0**, chạy riêng ELA, JPEG Ghost và phát hiện nén hai lần trên cùng mẫu. Phương pháp nào định vị được vùng ghép, phương pháp nào chỉ báo ảnh đã nén lại? Dùng **Columbia Uncompressed** để kiểm tra trường hợp không có bitstream JPEG; không chuyển ảnh sang JPEG để lấy điểm. |
+| **Thành Huy** | Trên **CoMoFoD**, so sánh Block-DCT, PatchMatch và SIFT/AKAZE + RANSAC trên cùng cặp `_O`/`_F` và mask `_B`; phân tích ảnh hưởng của xoay, đổi tỷ lệ và hoa văn lặp tự nhiên. Trên **Columbia Uncompressed**, chạy riêng phương pháp phân tích nhiễu để đánh giá khả năng định vị vùng ghép. |
+| **Hưng Hoàng** | Trên **AutoSplice** hoặc **CocoGlide**, so sánh nhánh RGB, nhánh SRM/tần số và mô hình hai nhánh trên cùng tập test: nhánh tần số có cải thiện định vị vùng inpainting không? Giữ ảnh nguồn và các bản chỉnh sửa của nó trong cùng một tập chia. |
+| **Gia Huy** | Trên **cả bốn bộ dữ liệu**, chạy từng analyzer với `--attack none` làm mốc. Khi fusion và các phép biến đổi đã được tích hợp, đo trên cùng danh sách ảnh: fusion so với từng module, rồi ảnh sau biến đổi so với ảnh chưa biến đổi. Báo cáo cả thay đổi chất lượng lẫn số mẫu có kết quả. |
+
+**Bàn giao:** Mỗi người nộp JSON và bảng CSV theo từng *phương pháp × dataset*, kèm lệnh chạy, mã commit, danh sách mẫu test, cấu hình, ngưỡng và seed/checkpoint nếu có. Báo cáo AUC/F1/accuracy mức ảnh; chỉ tính IoU/F1/MCC mức pixel trên mẫu có cả mask chuẩn và bản đồ dự đoán. Ghi số mẫu được chấm trên tổng số, giữ `null` khi không tính được chỉ số và giải thích ít nhất một ca sai hoặc thiếu bằng chứng.
+
+Ba người phụ trách analyzer có thể thực nghiệm độc lập ngay khi phương pháp của mình trả kết quả. CLI chọn module qua `--analyzers`; chủ module cần ghi rõ cấu hình của từng biến thể. Chạy stub chỉ kiểm tra luồng, không phải kết quả thực nghiệm.
+
 **Cách ghép nhánh:** Mỗi người sửa module và file test riêng. Ba analyzer đã có tên trong registry nên không cần sửa registry khi thay phần triển khai. Nếu cần đổi hợp đồng `core/`, cấu hình dùng chung hoặc quy cách dataset, thống nhất qua một PR riêng trước khi các nhánh sử dụng thay đổi đó.
