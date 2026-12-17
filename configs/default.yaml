@@ -1,0 +1,8 @@
+# Run benchmark commands from the repository root.
+runtime:
+  data_root: data/raw
+  output_dir: outputs
+thresholds:
+  image: 0.5
+  pixel: 0.5
+  fusion: 0.5  # Reserved for Member 4's fusion decision rule.

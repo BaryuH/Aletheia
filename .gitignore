@@ -1,0 +1,35 @@
+# Local data, checkpoints, generated artifacts
+/data/raw/*
+!/data/raw/.gitkeep
+/weights/*
+!/weights/.gitkeep
+/outputs/*
+!/outputs/.gitkeep
+/docs/MATRANLAMVIEC.md
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python build, environments and tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+.ipynb_checkpoints/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

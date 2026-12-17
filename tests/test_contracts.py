@@ -1,0 +1,82 @@
+"""Public boundaries shared by the analyzer, fusion, benchmark and reporting owners."""
+
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from aletheia.analyzers import create_analyzer, list_analyzers
+from aletheia.attacks import apply_profile, list_profiles
+from aletheia.core.base import BaseForensicAnalyzer
+from aletheia.core.io import LoadedImage, decode_image
+from aletheia.core.schema import ForensicResult, ImageSample
+from aletheia.fusion import fuse
+from aletheia.reporting import generate_pdf_report
+
+
+@pytest.fixture
+def image() -> LoadedImage:
+    with BytesIO() as stream:
+        Image.new("RGB", (3, 2), (35, 17, 8)).save(stream, format="JPEG")
+        return decode_image(stream.getvalue())
+
+
+def test_builtin_views_are_discoverable() -> None:
+    assert {"jpeg_struct", "copymove_noise", "ai_deep"}.issubset(list_analyzers())
+
+
+@pytest.mark.parametrize("name", list_analyzers())
+def test_stub_returns_explicit_abstention(name: str, image: LoadedImage) -> None:
+    analyzer = create_analyzer(name)
+    assert isinstance(analyzer, BaseForensicAnalyzer)
+    result = analyzer.analyze(image)
+    assert isinstance(result, ForensicResult)
+    assert result.analyzer == name
+    assert result.score is None  # Zero would be evidence of authenticity.
+    assert result.heatmap is None
+    assert result.details["status"] == "not_implemented"
+
+
+def test_unknown_analyzer_never_falls_back() -> None:
+    with pytest.raises(ValueError, match="no_such_analyzer"):
+        create_analyzer("no_such_analyzer")
+
+
+def test_baseline_preserves_encoded_and_decoded_input(image: LoadedImage) -> None:
+    assert apply_profile("none", image) is image
+
+
+RESERVED_PROFILES = (
+    "jpeg_recompress", "social_resize", "screen_recapture", "gaussian_noise", "blur", "color_jitter"
+)
+
+
+@pytest.mark.parametrize("profile", RESERVED_PROFILES)
+def test_reserved_attack_never_reports_baseline_as_perturbed(profile: str, image: LoadedImage) -> None:
+    assert profile in list_profiles()
+    with pytest.raises(NotImplementedError, match=profile):
+        apply_profile(profile, image)
+
+
+def test_unknown_profile_is_distinct_from_unimplemented(image: LoadedImage) -> None:
+    with pytest.raises(ValueError, match="no_such_profile"):
+        apply_profile("no_such_profile", image)
+
+
+@pytest.mark.parametrize("score", [None, 0.0, 1.0])
+def test_fusion_never_passes_input_off_as_combined_evidence(score: float | None) -> None:
+    individual = ForensicResult(analyzer="jpeg_struct", score=score)
+    result = fuse({individual.analyzer: individual})
+    assert result.analyzer == "fusion"
+    assert result.score is None and result.heatmap is None
+    assert result.details["status"] == "not_implemented"
+
+
+def test_report_stub_does_not_clobber_existing_output(tmp_path: Path) -> None:
+    sample = ImageSample(sample_id="example", path=tmp_path / "example.jpg")
+    output = tmp_path / "report.pdf"
+    output.write_bytes(b"previous report")
+    with pytest.raises(NotImplementedError):
+        generate_pdf_report(sample, {}, output)
+    assert output.read_bytes() == b"previous report"

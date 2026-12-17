@@ -1,0 +1,11 @@
+# Relative to this YAML file. A data_root override replaces this parent, not the dataset folder.
+data_root: ../data/raw
+datasets:
+  casia2:
+    directory: casia2       # Au/<image>, Tp/<image>, masks/<Tp-stem>.<lossless-ext>
+  columbia:
+    directory: columbia     # 4cam_auth/<image>, 4cam_splc/<image>, masks/<spliced-stem>.<lossless-ext>
+  comofod:
+    directory: comofod      # Flat: <case>_O.<ext>, <case>_F.<ext>, optional <case>_B.<lossless-ext>
+  autosplice:
+    directory: autosplice   # authentic/<image>, manipulated/<image>, masks/<manipulated-stem>.<lossless-ext>
