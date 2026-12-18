@@ -32,6 +32,21 @@ The benchmark writes JSON reports to `outputs/`; the aggregation command prints 
 
 ## Train and evaluate AI inpainting localization
 
+### One command on Colab
+
+Select a GPU runtime with Python 3.12, mount Drive, and install the checkout with `python -m pip install -e ".[deep]"`. If the repo and both publisher ZIPs are under `MyDrive/cs232-aletheia`, run:
+
+```sh
+base=/content/drive/MyDrive/cs232-aletheia
+python -m aletheia.analyzers.ai_deep.run_ai_deep \
+  --autosplice "$base/AutoSplice.zip" --cocoglide "$base/CocoGlide.zip" \
+  --work-dir /content --output-dir "$base/runs" --device cuda
+```
+
+The runner stages both frozen manifests on local storage, trains RGB, SRM, and RGB+SRM on AutoSplice, and writes separate AutoSplice and CocoGlide JSON/CSV results on Drive. To evaluate CocoGlide without retraining, omit `--autosplice` and pass `--checkpoints-from` with the previous run directory that contains `rgb/`, `srm/`, and `rgb-srm/`. The runner checks that those checkpoints' training reports use the official AutoSplice train and validation IDs. Keep `--save-predictions` off unless you need full-resolution heatmaps and masks on disk.
+
+### Run the stages separately
+
 For shared results, stage the [frozen AutoSplice IDs](data/README.md#frozen-benchmark-splits) from the extracted release. The staging command checks the IDs with the dataset loader and puts the manifest's `validation` rows under `val/` for the trainer. Use a new output directory; it does not overwrite existing splits.
 
 ```sh
