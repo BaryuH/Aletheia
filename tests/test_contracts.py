@@ -26,7 +26,10 @@ def test_builtin_views_are_discoverable() -> None:
     assert {"jpeg_struct", "copymove_noise", "ai_deep"}.issubset(list_analyzers())
 
 
-@pytest.mark.parametrize("name", list_analyzers())
+IMPLEMENTED = {"jpeg_struct"}  # remove a name from the stub check once its module works
+
+
+@pytest.mark.parametrize("name", [n for n in list_analyzers() if n not in IMPLEMENTED])
 def test_stub_returns_explicit_abstention(name: str, image: LoadedImage) -> None:
     analyzer = create_analyzer(name)
     assert isinstance(analyzer, BaseForensicAnalyzer)
@@ -36,6 +39,15 @@ def test_stub_returns_explicit_abstention(name: str, image: LoadedImage) -> None
     assert result.score is None  # Zero would be evidence of authenticity.
     assert result.heatmap is None
     assert result.details["status"] == "not_implemented"
+
+
+@pytest.mark.parametrize("name", sorted(IMPLEMENTED))
+def test_implemented_analyzer_honours_the_contract(name: str, image: LoadedImage) -> None:
+    result = create_analyzer(name).analyze(image)
+    assert isinstance(result, ForensicResult) and result.analyzer == name
+    assert result.details["status"] != "not_implemented"
+    if result.heatmap is not None:
+        assert result.heatmap.shape == image.rgb.shape[:2]
 
 
 def test_unknown_analyzer_never_falls_back() -> None:
