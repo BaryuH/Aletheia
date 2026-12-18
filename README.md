@@ -4,7 +4,7 @@
 
 Aletheia is a research workbench for detecting and localizing three forms of image manipulation: splicing, copy–move and AI inpainting. It brings JPEG structure, sensor noise and learned image features into a common evaluation pipeline while preserving the original encoded image as evidence.
 
-**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The [JPEG analyzer](docs/jpeg_struct.md) implements ELA, JPEG Ghost and double quantization. The other two analyzers and the fusion engine expose interfaces only. A missing score means *no verdict*, not an authentic image.
+**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The [JPEG analyzer](docs/jpeg_struct.md) implements ELA, JPEG Ghost and double quantization. The AI-deep analyzer requires a trained checkpoint supplied to the benchmark. Copy–move and fusion still abstain. A missing score means *no verdict*, not an authentic image.
 
 ## Quick start
 
@@ -28,7 +28,32 @@ aletheia-benchmark --dataset casia2 --data-root data/raw/validation --analyzers 
 aletheia-aggregate --output-dir outputs/validation
 ```
 
-The benchmark writes JSON reports to `outputs/`; the aggregation command prints a CSV summary. Until analyzers produce evidence, the reports record abstentions rather than detection scores.
+The benchmark writes JSON reports to `outputs/`; the aggregation command prints a CSV summary. Without a checkpoint, `ai_deep` reports abstentions.
+
+## Train and evaluate AI inpainting localization
+
+For shared results, stage the [frozen AutoSplice IDs](data/README.md#frozen-benchmark-splits) from the extracted release. The staging command checks the IDs with the dataset loader and puts the manifest's `validation` rows under `val/` for the trainer. Use a new output directory; it does not overwrite existing splits.
+
+```sh
+python -m pip install -e ".[deep]"
+python -m aletheia.datasets.stage_autosplice --source /content/AutoSplice --output-root /content/autosplice-split
+python -m aletheia.analyzers.ai_deep.train --variant rgb --split-root /content/autosplice-split --device auto
+python -m aletheia.analyzers.ai_deep.train --variant srm --split-root /content/autosplice-split --device auto
+python -m aletheia.analyzers.ai_deep.train --variant rgb-srm --split-root /content/autosplice-split --device auto
+```
+
+The paths above are for Colab with the repo as the working directory. Locally, replace `/content/AutoSplice` with the folder containing `Authentic`, `Forged_JPEG75`, and `Mask`, and use a fresh output directory such as `data/raw/autosplice-split`.
+
+To check the training path quickly, add `--epochs 1 --image-size 64 --limit-per-class 8`. The SRM branch uses fixed spatial high-pass residuals. The training report's FFT summary compares the high-frequency power fraction on validation; it is a diagnostic, not a second spatial input to the model. Training reads `train` and `val` only and prints the path of its new `best.pt` under `outputs/ai-deep/`. Choose a CUDA-enabled PyTorch build before using `--device cuda`.
+
+For each trained checkpoint, pass its printed path to the benchmark on the same `test` split:
+
+```sh
+aletheia-benchmark --dataset autosplice --analyzers ai_deep --data-root /content/autosplice-split/test --ai-deep-checkpoint path/to/best.pt --prediction-dir outputs/ai-deep-predictions
+aletheia-aggregate --output-dir outputs
+```
+
+The benchmark uses the checkpoint's validation thresholds and reports the variant. `--prediction-dir` is optional; it saves full-resolution float heatmaps and binary masks for the run. The image score is the mean of the top 1% of probabilities on the model grid. Pixel metrics use the heatmap resized to the original image dimensions and are computed only on images with ground-truth masks.
 
 ## Documentation
 
