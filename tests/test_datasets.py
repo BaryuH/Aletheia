@@ -19,7 +19,7 @@ def stage(root: Path, *files: str) -> None:
 @pytest.mark.parametrize(
     ("name", "authentic", "manipulated"),
     [("casia2", "Au", "Tp"), ("columbia", "4cam_auth", "4cam_splc"),
-     ("autosplice", "authentic", "manipulated")],
+     ("autosplice", "authentic", "manipulated"), ("cocoglide", "authentic", "manipulated")],
 )
 def test_folder_classes_and_optional_masks(tmp_path, name, authentic, manipulated):
     root = tmp_path / name

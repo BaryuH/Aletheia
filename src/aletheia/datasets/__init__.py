@@ -10,10 +10,11 @@ from aletheia.core.base import BaseDataset
 
 from .autosplice import AutoSpliceDataset
 from .casia2 import Casia2Dataset
+from .cocoglide import CocoGlideDataset
 from .columbia import ColumbiaDataset
 from .comofod import CoMoFoDDataset
 
-_LOADERS = {cls.name: cls for cls in (Casia2Dataset, ColumbiaDataset, CoMoFoDDataset, AutoSpliceDataset)}
+_LOADERS = {cls.name: cls for cls in (Casia2Dataset, ColumbiaDataset, CoMoFoDDataset, AutoSpliceDataset, CocoGlideDataset)}
 
 
 class _ConfigLoader(yaml.SafeLoader):

@@ -11,7 +11,8 @@ Một vùng trời được ghép thêm có thể đánh lừa mắt người, n
 | CASIA v2.0 · [Danh mục tải IMDLBenCo](https://scu-zjz.github.io/IMDLBenCo-doc/imdl_data_model_hub/data/IMDLdatasets.html) | Chọn đúng **CASIA v2.0**. Đặt ảnh thật vào `casia2/Au/`, ảnh sửa vào `casia2/Tp/`. Nếu có mask đã xác minh, đặt vào `casia2/masks/` với cùng tên gốc như ảnh sửa. |
 | Columbia Uncompressed · [Columbia DVMM](https://www.ee.columbia.edu/ln/dvmm/downloads/authsplcuncmp) | Đặt ảnh thật vào `columbia/4cam_auth/`, ảnh ghép vào `columbia/4cam_splc/`. Không dùng ảnh đường biên thay cho mask vùng ghép. |
 | CoMoFoD · [Trang tải của VCL](https://www.vcl.fer.hr/comofod/download.html) | Chọn một nhóm kích thước. Trong `comofod/`, giữ các cặp cùng mã: `_O` là ảnh gốc, `_F` là ảnh sửa, `_B` là mask nếu có. Không trộn các bản hậu xử lý vào nhóm gốc. |
-| AutoSplice · [Kho của nhóm tác giả](https://github.com/shanface33/AutoSplice_Dataset) | Dựa vào nhãn phát hành để xếp ảnh vào `autosplice/authentic/`, `autosplice/manipulated/` và mask vào `autosplice/masks/` nếu có. Nếu dùng [CocoGlide](https://github.com/grip-unina/TruFor) thay thế, giữ cùng cấu trúc nhưng dùng thư mục gốc riêng, không trộn hai bộ. |
+| AutoSplice · [Kho của nhóm tác giả](https://github.com/shanface33/AutoSplice_Dataset) | Xếp ảnh JPEG-75 theo danh sách đã chốt vào `autosplice/authentic/`, `autosplice/manipulated/` và mask vào `autosplice/masks/` nếu có. |
+| CocoGlide · [Nhóm TruFor](https://github.com/grip-unina/TruFor) | Xếp riêng 512 cặp ảnh thật/ảnh chỉnh sửa vào `test/cocoglide/` theo [hướng dẫn](data/README.md#frozen-benchmark-splits). Chỉ dùng để kiểm thử ngoài AutoSplice. |
 
 1. **Khi tải:** đọc điều kiện sử dụng hoặc xin quyền truy cập nếu cần. Ghi lại nguồn, phiên bản và tập con đã chọn để cả nhóm có thể lặp lại thí nghiệm. Không đưa ảnh lên Git hoặc chia sẻ lại trên Kaggle nếu giấy phép không cho phép.
 2. **Khi giải nén:** giữ nguyên tệp ảnh, không mở rồi lưu lại; thao tác đó có thể làm mất dấu nén cần giám định. Mỗi thư mục chỉ chứa một phiên bản và một tập chia (train, validation hoặc test). Mask phải khớp kích thước và hướng lưu của ảnh. Thiếu mask thì để thiếu, không tạo mask đen. Xem [quy cách đầy đủ](data/README.md).
@@ -37,14 +38,14 @@ Các đầu ra dưới đây là **mục tiêu bàn giao**, chưa phải tính n
 
 ### Nhiệm vụ bắt buộc: tự chạy và giải thích thực nghiệm
 
-Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn giao mã nguồn. Dùng [danh sách `sample_id` đã chốt và hướng dẫn xếp theo split](data/README.md#frozen-benchmark-splits) cho CASIA JPEG, CoMoFoD small và AutoSplice JPEG-75. Chọn ngưỡng trên validation; không điều chỉnh theo kết quả test. Columbia không nằm trong benchmark đã chốt.
+Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn giao mã nguồn. Dùng [danh sách `sample_id` đã chốt và hướng dẫn xếp theo split](data/README.md#frozen-benchmark-splits) cho CASIA JPEG, CoMoFoD small, AutoSplice JPEG-75 và CocoGlide. Chọn ngưỡng trên validation; không điều chỉnh theo kết quả test. Columbia không nằm trong benchmark đã chốt.
 
 | Người thực hiện | Thực nghiệm và câu hỏi cần trả lời |
 |---|---|
 | **Khánh Vi** | Trên các tệp JPEG của **CASIA v2.0**, chạy riêng ELA, JPEG Ghost và phát hiện nén hai lần trên cùng mẫu. Phương pháp nào định vị được vùng ghép, phương pháp nào chỉ báo ảnh đã nén lại? Không chuyển ảnh không có bitstream JPEG sang JPEG để lấy điểm. |
 | **Thành Huy** | Trên **CoMoFoD**, so sánh Block-DCT, PatchMatch và SIFT/AKAZE + RANSAC trên cùng cặp `_O`/`_F` và mask `_B`; phân tích ảnh hưởng của xoay, đổi tỷ lệ và hoa văn lặp tự nhiên. |
-| **Hưng Hoàng** | Trên **AutoSplice JPEG-75**, so sánh nhánh RGB, nhánh SRM/tần số và mô hình hai nhánh trên cùng tập test: nhánh tần số có cải thiện định vị vùng inpainting không? Giữ ảnh nguồn và các bản chỉnh sửa của nó trong cùng một tập chia. |
-| **Gia Huy** | Trên **ba bộ đã chốt**, chạy từng analyzer với `--attack none` làm mốc. Dùng quy tắc fusion cố định, không học trọng số. So sánh fusion với từng module, ảnh sau biến đổi với ảnh chưa biến đổi trên cùng danh sách ảnh. Báo cáo cả thay đổi chất lượng lẫn số mẫu có kết quả. |
+| **Hưng Hoàng** | Trên **AutoSplice JPEG-75**, so sánh nhánh RGB, nhánh SRM/tần số và mô hình hai nhánh trên cùng tập test. Khóa checkpoint và ngưỡng đã chọn trên AutoSplice, sau đó báo cáo riêng kết quả trên **CocoGlide** để đánh giá khả năng định vị trên bộ khác. |
+| **Gia Huy** | Trên **bốn bộ đã chốt**, chạy từng analyzer với `--attack none` làm mốc. Dùng quy tắc fusion cố định, không học trọng số. So sánh fusion với từng module, ảnh sau biến đổi với ảnh chưa biến đổi trên cùng danh sách ảnh. Báo cáo cả thay đổi chất lượng lẫn số mẫu có kết quả. |
 
 **Bàn giao:** Mỗi người nộp JSON và bảng CSV theo từng *phương pháp × dataset*, kèm lệnh chạy, mã commit, danh sách mẫu test, cấu hình, ngưỡng và seed/checkpoint nếu có. Báo cáo AUC/F1/accuracy mức ảnh; chỉ tính IoU/F1/MCC mức pixel trên mẫu có cả mask chuẩn và bản đồ dự đoán. Ghi số mẫu được chấm trên tổng số, giữ `null` khi không tính được chỉ số và giải thích ít nhất một ca sai hoặc thiếu bằng chứng.
 

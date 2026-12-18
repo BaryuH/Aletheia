@@ -9,3 +9,5 @@ datasets:
     directory: comofod      # Flat: <case>_O.<ext>, <case>_F.<ext>, optional <case>_B.<lossless-ext>
   autosplice:
     directory: autosplice   # authentic/<image>, manipulated/<image>, masks/<manipulated-stem>.<lossless-ext>
+  cocoglide:
+    directory: cocoglide    # Same folder layout as autosplice; separate IDs and reports

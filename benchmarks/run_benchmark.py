@@ -128,7 +128,7 @@ def _save(report: dict, directory: Path) -> Path:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", choices=("casia2", "columbia", "comofod", "autosplice"), required=True)
+    parser.add_argument("--dataset", choices=("casia2", "columbia", "comofod", "autosplice", "cocoglide"), required=True)
     names = list_analyzers()
     parser.add_argument("--analyzers", nargs="+", choices=names, default=names, help="default: all registered analyzers")
     parser.add_argument("--attack", choices=list_profiles(), default="none")

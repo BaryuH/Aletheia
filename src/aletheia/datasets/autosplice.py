@@ -1,4 +1,4 @@
-"""AutoSplice or CocoGlide staged as a single image-level benchmark split."""
+"""AutoSplice staged as a single image-level benchmark split."""
 
 from ._staging import FolderDataset
 
