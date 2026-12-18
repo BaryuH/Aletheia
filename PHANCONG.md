@@ -37,14 +37,14 @@ Các đầu ra dưới đây là **mục tiêu bàn giao**, chưa phải tính n
 
 ### Nhiệm vụ bắt buộc: tự chạy và giải thích thực nghiệm
 
-Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn giao mã nguồn. Trước khi chạy, cả nhóm chốt phiên bản dữ liệu và danh sách `sample_id` của tập test. Chọn ngưỡng trên tập validation; không điều chỉnh theo kết quả test.
+Mỗi người tự chạy phương pháp mình phụ trách; không chỉ bàn giao mã nguồn. Dùng [danh sách `sample_id` đã chốt và hướng dẫn xếp theo split](data/README.md#frozen-benchmark-splits) cho CASIA JPEG, CoMoFoD small và AutoSplice JPEG-75. Chọn ngưỡng trên validation; không điều chỉnh theo kết quả test. Columbia không nằm trong benchmark đã chốt.
 
 | Người thực hiện | Thực nghiệm và câu hỏi cần trả lời |
 |---|---|
-| **Khánh Vi** | Trên các tệp JPEG của **CASIA v2.0**, chạy riêng ELA, JPEG Ghost và phát hiện nén hai lần trên cùng mẫu. Phương pháp nào định vị được vùng ghép, phương pháp nào chỉ báo ảnh đã nén lại? Dùng **Columbia Uncompressed** để kiểm tra trường hợp không có bitstream JPEG; không chuyển ảnh sang JPEG để lấy điểm. |
-| **Thành Huy** | Trên **CoMoFoD**, so sánh Block-DCT, PatchMatch và SIFT/AKAZE + RANSAC trên cùng cặp `_O`/`_F` và mask `_B`; phân tích ảnh hưởng của xoay, đổi tỷ lệ và hoa văn lặp tự nhiên. Trên **Columbia Uncompressed**, chạy riêng phương pháp phân tích nhiễu để đánh giá khả năng định vị vùng ghép. |
-| **Hưng Hoàng** | Trên **AutoSplice** hoặc **CocoGlide**, so sánh nhánh RGB, nhánh SRM/tần số và mô hình hai nhánh trên cùng tập test: nhánh tần số có cải thiện định vị vùng inpainting không? Giữ ảnh nguồn và các bản chỉnh sửa của nó trong cùng một tập chia. |
-| **Gia Huy** | Trên **cả bốn bộ dữ liệu**, chạy từng analyzer với `--attack none` làm mốc. Khi fusion và các phép biến đổi đã được tích hợp, đo trên cùng danh sách ảnh: fusion so với từng module, rồi ảnh sau biến đổi so với ảnh chưa biến đổi. Báo cáo cả thay đổi chất lượng lẫn số mẫu có kết quả. |
+| **Khánh Vi** | Trên các tệp JPEG của **CASIA v2.0**, chạy riêng ELA, JPEG Ghost và phát hiện nén hai lần trên cùng mẫu. Phương pháp nào định vị được vùng ghép, phương pháp nào chỉ báo ảnh đã nén lại? Không chuyển ảnh không có bitstream JPEG sang JPEG để lấy điểm. |
+| **Thành Huy** | Trên **CoMoFoD**, so sánh Block-DCT, PatchMatch và SIFT/AKAZE + RANSAC trên cùng cặp `_O`/`_F` và mask `_B`; phân tích ảnh hưởng của xoay, đổi tỷ lệ và hoa văn lặp tự nhiên. |
+| **Hưng Hoàng** | Trên **AutoSplice JPEG-75**, so sánh nhánh RGB, nhánh SRM/tần số và mô hình hai nhánh trên cùng tập test: nhánh tần số có cải thiện định vị vùng inpainting không? Giữ ảnh nguồn và các bản chỉnh sửa của nó trong cùng một tập chia. |
+| **Gia Huy** | Trên **ba bộ đã chốt**, chạy từng analyzer với `--attack none` làm mốc. Dùng quy tắc fusion cố định, không học trọng số. So sánh fusion với từng module, ảnh sau biến đổi với ảnh chưa biến đổi trên cùng danh sách ảnh. Báo cáo cả thay đổi chất lượng lẫn số mẫu có kết quả. |
 
 **Bàn giao:** Mỗi người nộp JSON và bảng CSV theo từng *phương pháp × dataset*, kèm lệnh chạy, mã commit, danh sách mẫu test, cấu hình, ngưỡng và seed/checkpoint nếu có. Báo cáo AUC/F1/accuracy mức ảnh; chỉ tính IoU/F1/MCC mức pixel trên mẫu có cả mask chuẩn và bản đồ dự đoán. Ghi số mẫu được chấm trên tổng số, giữ `null` khi không tính được chỉ số và giải thích ít nhất một ca sai hoặc thiếu bằng chứng.
 
