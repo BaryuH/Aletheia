@@ -21,11 +21,11 @@ To inspect an individual image, start the local workbench:
 python -m streamlit run app/streamlit_app.py --server.address localhost
 ```
 
-To evaluate a dataset, first [stage its images and annotations](data/README.md), then run:
+To try the benchmark, first [stage the validation IDs](data/README.md#frozen-benchmark-splits), then run:
 
 ```sh
-aletheia-benchmark --dataset casia2 --analyzers jpeg_struct --attack none
-aletheia-aggregate --output-dir outputs
+aletheia-benchmark --dataset casia2 --data-root data/raw/validation --analyzers jpeg_struct --attack none --output-dir outputs/validation
+aletheia-aggregate --output-dir outputs/validation
 ```
 
 The benchmark writes JSON reports to `outputs/`; the aggregation command prints a CSV summary. Until analyzers produce evidence, the reports record abstentions rather than detection scores.
@@ -35,4 +35,5 @@ The benchmark writes JSON reports to `outputs/`; the aggregation command prints 
 - [Dataset layout and annotation rules](data/README.md)
 - [Runtime defaults](configs/default.yaml) and [dataset paths](configs/datasets.yaml)
 - [Workbench usage](app/README.md)
+- [Team benchmark protocol: splits, threshold selection, fusion and reporting (Vietnamese)](PHANCONG.md#quy-trình-benchmark-chung)
 - [Team responsibilities and data acquisition guide (Vietnamese)](PHANCONG.md)

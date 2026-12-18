@@ -16,14 +16,29 @@ Một vùng trời được ghép thêm có thể đánh lừa mắt người, n
 
 1. **Khi tải:** đọc điều kiện sử dụng hoặc xin quyền truy cập nếu cần. Ghi lại nguồn, phiên bản và tập con đã chọn để cả nhóm có thể lặp lại thí nghiệm. Không đưa ảnh lên Git hoặc chia sẻ lại trên Kaggle nếu giấy phép không cho phép.
 2. **Khi giải nén:** giữ nguyên tệp ảnh, không mở rồi lưu lại; thao tác đó có thể làm mất dấu nén cần giám định. Mỗi thư mục chỉ chứa một phiên bản và một tập chia (train, validation hoặc test). Mask phải khớp kích thước và hướng lưu của ảnh. Thiếu mask thì để thiếu, không tạo mask đen. Xem [quy cách đầy đủ](data/README.md).
-3. **Khi chạy:** từ thư mục gốc repo, dùng lệnh dưới đây sau khi đã chuẩn bị CASIA. `--data-root` trỏ tới **thư mục cha chứa `casia2/`**, không phải chính `casia2/`. Trên Kaggle, thay `data/raw` bằng đường dẫn cha thực tế dưới `/kaggle/input/` nếu dữ liệu đã đúng cấu trúc; nếu cần sắp xếp lại, dùng `/kaggle/working/`. Chọn thư mục đầu ra có quyền ghi.
+3. **Khi chạy thử:** từ thư mục gốc repo, dùng lệnh dưới đây sau khi đã xếp riêng CASIA validation theo manifest. `--data-root` trỏ tới **thư mục cha chứa `casia2/`**, không phải chính `casia2/`. Trên Kaggle, thay `data/raw/validation` bằng đường dẫn cha của split thực tế và chọn thư mục đầu ra có quyền ghi.
 
 ```sh
-aletheia-benchmark --dataset casia2 --data-root data/raw --analyzers jpeg_struct --attack none --output-dir outputs
-aletheia-aggregate --output-dir outputs
+aletheia-benchmark --dataset casia2 --data-root data/raw/validation --analyzers jpeg_struct --attack none --output-dir outputs/validation
+aletheia-aggregate --output-dir outputs/validation
 ```
 
 **Dấu hiệu luồng chạy đúng ở giai đoạn này:** benchmark đọc được các mẫu và tạo báo cáo JSON; lệnh tổng hợp in bảng CSV. Analyzer chưa triển khai nên chỉ số chưa tính được là `null` trong JSON. Đây là kiểm tra đường đi của dữ liệu, không phải kết quả phát hiện ảnh giả.
+
+## Quy trình benchmark chung
+
+1. **Chốt đầu vào.** Mỗi người dùng cùng [CSV của từng dataset](data/README.md#frozen-benchmark-splits); không tự chia lại. Xếp ảnh theo `data/raw/<split>/<sample_id>`. Loader đọc thư mục, không tự lọc CSV: trước khi chạy, đối chiếu **tập ID**, không chỉ số lượng. Nếu thiếu hoặc thừa ID thì sửa thư mục trước. Mask và mọi bản biến đổi đi theo split của ảnh gốc.
+2. **Train và chọn ngưỡng.** Chỉ mô hình học sâu dùng `autosplice/train` (thư mục `data/raw/train/autosplice/`). Trên validation, chọn checkpoint, cấu hình và ngưỡng cho từng phương pháp; ghi tiêu chí chọn ngưỡng mức ảnh và mức pixel. Sao chép `configs/default.yaml` sang `outputs/locked.yaml`, ghi `thresholds.image` và `thresholds.pixel` đã chọn trước khi chạy test. Nếu phương pháp dùng ngưỡng khác nhau, lưu một cấu hình riêng cho mỗi phương pháp. `0.5` mặc định không phải ngưỡng đã được chọn trên validation.
+3. **Test.** Giữ nguyên cấu hình, checkpoint và ngưỡng. Chạy `--attack none` trước. Khi phép biến đổi đã hỗ trợ, chạy lại trên **cùng danh sách ID**, không chọn lại ngưỡng. Với CocoGlide, dùng nguyên checkpoint và ngưỡng từ AutoSplice; báo riêng, không gộp điểm hai bộ. PR #1 của Vi đã xem toàn bộ CASIA trước khi có split: ghi rõ đây là đánh giá hồi cứu.
+4. **Fusion mức ảnh (quy tắc đã chốt, chưa tích hợp trong CLI).** Lấy trung bình cộng các `score` khác `None` trên từng ảnh, không học trọng số. Ví dụ `(0.8, None, 0.4)` cho `0.6`, không phải `0.4`. Nếu cả ba đều `None`, fusion cũng trả `None`: tính là không chấm được, không tính là ảnh thật. Chọn ngưỡng quyết định trên validation rồi khóa lại; chạy nhiều analyzer trong một lệnh hiện chỉ tạo **kết quả riêng** cho từng analyzer.
+5. **Báo cáo.** Tách kết quả validation khỏi test. Với mỗi *phương pháp × dataset × phép biến đổi*, ghi số ảnh được chấm/tổng số, AUC/F1/accuracy mức ảnh. Với ảnh có cả mask chuẩn và heatmap, báo số ảnh được đánh giá cùng IoU/F1/MCC trung bình theo ảnh; chỉ số không xác định giữ `null`. Gửi ZIP theo mục bàn giao bên dưới.
+
+Ví dụ chạy **test CASIA** sau khi đã lưu cấu hình khóa cho `jpeg_struct`:
+
+```sh
+aletheia-benchmark --dataset casia2 --data-root data/raw/test --analyzers jpeg_struct --attack none --config outputs/locked.yaml --output-dir outputs/test
+aletheia-aggregate --output-dir outputs/test
+```
 
 ## Phân công cho bốn thành viên
 
