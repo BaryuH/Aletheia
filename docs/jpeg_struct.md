@@ -149,9 +149,19 @@ Mỗi bước 3–5 nên thử trước trên ảnh ghép tự tạo, vì ở đ
 - Bước 7 cần chấm ba phương pháp riêng. Hàm `evaluate()` trong `benchmarks/run_benchmark.py` nhận danh sách analyzer bất kỳ, nên có thể truyền ba analyzer với ba `name` khác nhau mà không sửa registry.
 - Ngưỡng chọn trên validation, không chọn trên test.
 
-## 7. Kết quả thực nghiệm
+## 7. Chạy theo split đã chốt
 
-Lệnh chạy (từ thư mục `Aletheia`):
+Xếp CASIA JPEG đúng [manifest](../data/splits/casia2.csv): 1.900 ảnh validation và 7.601 ảnh test. Chạy trên `data/raw/validation` để chọn ngưỡng; sau đó khóa một file cấu hình cho mỗi phương pháp, giữ cấu trúc của `configs/default.yaml` với hai giá trị `thresholds.image` và `thresholds.pixel` đã chọn. Ví dụ chạy ELA trên test sau khi đã lưu cấu hình:
+
+```sh
+python -m aletheia.analyzers.jpeg_struct.experiment --dataset casia2 --data-root data/raw/test --variant jpeg_ela --config outputs/ela-locked.yaml --thresholds-chosen-on validation --output-dir outputs/test
+```
+
+Lặp lại với `--variant jpeg_ghost` và `--variant jpeg_dq` cùng file cấu hình tương ứng. Không dùng `--every` khi báo cáo đủ tập. Nếu không truyền `--variant`, cả ba phương pháp dùng **chung** cặp ngưỡng của `--config`. Cờ `--thresholds-chosen-on validation` chỉ ghi nhận nguồn ngưỡng do người chạy khai báo, không tự chọn ngưỡng. Bỏ cờ khi chưa có thông tin: `chosen_on` là `null`, kể cả với config tùy chỉnh.
+
+### Kết quả khảo sát trước khi chốt split
+
+Lệnh chạy cũ (từ thư mục `Aletheia`):
 
 ```sh
 python -m aletheia.analyzers.jpeg_struct.experiment --dataset casia2 --data-root data/raw_jpeg --output-dir outputs

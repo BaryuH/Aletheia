@@ -20,8 +20,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-import numpy as np
-
 from aletheia.core.base import BaseDataset, BaseForensicAnalyzer
 from aletheia.core.io import LoadedImage, load_mask
 from aletheia.core.metrics import image_metrics, pixel_metrics
@@ -90,14 +88,23 @@ def main(argv=None) -> int:
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("outputs"))
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
+    parser.add_argument("--variant", choices=VARIANTS,
+                        help="run one method with this config's thresholds (default: all share the pair)")
+    parser.add_argument("--thresholds-chosen-on", choices=("validation",),
+                        help="declare the selection split for locked thresholds; omit if not documented")
     parser.add_argument("--dataset-config", type=Path, default=Path("configs/datasets.yaml"))
     parser.add_argument("--every", type=int, default=1, help="use every n-th sample (quick trial runs)")
+    argv = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(argv)
+    if args.every < 1:
+        parser.error("--every must be positive")
 
     _, _, image_threshold, pixel_threshold = _settings(args.config)
     tracked = Tracked(create_dataset(args.dataset, args.dataset_config, data_root=args.data_root), args.every)
+    variants = VARIANTS if args.variant is None else {args.variant: VARIANTS[args.variant]}
     recorders = [Recorder(JpegStructAnalyzer(methods, name), tracked, pixel_threshold)
-                 for name, methods in VARIANTS.items()]
+                 for name, methods in variants.items()]
+    thresholds = {"image": image_threshold, "pixel": pixel_threshold, "chosen_on": args.thresholds_chosen_on}
     started = datetime.now(timezone.utc)
     summary = evaluate(tracked, recorders, attack="none",
                        image_threshold=image_threshold, pixel_threshold=pixel_threshold)
@@ -107,7 +114,7 @@ def main(argv=None) -> int:
         "dataset": args.dataset, "attack": "none",
         "config": str(args.config.resolve()), "dataset_config": str(args.dataset_config.resolve()),
         "data_root": str(args.data_root.resolve()),
-        "thresholds": {"image": image_threshold, "pixel": pixel_threshold},
+        "thresholds": thresholds,
         "pixel_aggregation": "macro_per_image", **summary,
     }
     print(_save(report, args.output_dir))
@@ -127,11 +134,10 @@ def main(argv=None) -> int:
                 row += [values.get(f) for f in fields]
             writer.writerow(row)
     (folder / "run.json").write_text(json.dumps({
-        "run_id": run_id, "command": [sys.executable, "-m", __spec__.name, *sys.argv[1:]],
+        "run_id": run_id, "command": [sys.executable, "-m", __spec__.name, *argv],
         "started_utc": started.isoformat(), "finished_utc": datetime.now(timezone.utc).isoformat(),
         "commit": _git("rev-parse", "HEAD"), "uncommitted_changes": bool(_git("status", "--porcelain")),
-        "variants": {name: list(methods) for name, methods in VARIANTS.items()},
-        "thresholds": {"image": image_threshold, "pixel": pixel_threshold, "chosen_on": "default, not tuned"},
+        "variants": variants, "config": report["config"], "thresholds": thresholds,
         "every": args.every, "sample_ids": [s.sample_id for s in tracked.samples],
     }, indent=1), encoding="utf-8")
     print(folder)

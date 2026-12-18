@@ -4,7 +4,7 @@
 
 Aletheia is a research workbench for detecting and localizing three forms of image manipulation: splicing, copy–move and AI inpainting. It brings JPEG structure, sensor noise and learned image features into a common evaluation pipeline while preserving the original encoded image as evidence.
 
-**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The three analyzers and the fusion engine expose interfaces but do not yet detect tampering. A missing score means *no verdict*, not an authentic image.
+**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The [JPEG analyzer](docs/jpeg_struct.md) implements ELA, JPEG Ghost and double quantization. The other two analyzers and the fusion engine expose interfaces only. A missing score means *no verdict*, not an authentic image.
 
 ## Quick start
 
