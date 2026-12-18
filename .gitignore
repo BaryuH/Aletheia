@@ -1,6 +1,7 @@
 # Local data, checkpoints, generated artifacts
 /data/raw/*
 !/data/raw/.gitkeep
+/data/raw_*/
 /weights/*
 !/weights/.gitkeep
 /outputs/*
