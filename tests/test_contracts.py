@@ -26,7 +26,7 @@ def test_builtin_views_are_discoverable() -> None:
     assert {"jpeg_struct", "copymove_noise", "ai_deep"}.issubset(list_analyzers())
 
 
-IMPLEMENTED = {"jpeg_struct"}  # remove a name from the stub check once its module works
+IMPLEMENTED = {"jpeg_struct", "copymove_noise"}  # remove a name from the stub check once its module works
 
 
 @pytest.mark.parametrize("name", [n for n in list_analyzers() if n not in IMPLEMENTED])
