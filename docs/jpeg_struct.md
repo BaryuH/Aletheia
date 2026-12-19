@@ -159,6 +159,47 @@ python -m aletheia.analyzers.jpeg_struct.experiment --dataset casia2 --data-root
 
 Lặp lại với `--variant jpeg_ghost` và `--variant jpeg_dq` cùng file cấu hình tương ứng. Không dùng `--every` khi báo cáo đủ tập. Nếu không truyền `--variant`, cả ba phương pháp dùng **chung** cặp ngưỡng của `--config`. Cờ `--thresholds-chosen-on validation` chỉ ghi nhận nguồn ngưỡng do người chạy khai báo, không tự chọn ngưỡng. Bỏ cờ khi chưa có thông tin: `chosen_on` là `null`, kể cả với config tùy chỉnh.
 
+### Kết quả trên split đã chốt
+
+Code tại commit `d8c517e`, không có thay đổi chưa commit. Tập ID của mỗi split trên đĩa khớp tuyệt đối với manifest. **Đây là đánh giá hồi cứu:** toàn bộ CASIA đã được xem ở lần khảo sát bên dưới trước khi có split, nên tập test không phải dữ liệu chưa từng thấy.
+
+**Chọn ngưỡng (chỉ trên 1.900 ảnh validation).** Tiêu chí chốt trước khi xem số, quét 0.01 đến 1.00, hòa thì lấy ngưỡng gần 0.5 nhất:
+
+- Mức ảnh: tối đa balanced accuracy (trung bình tỉ lệ đúng của ảnh thật và ảnh giả). Đoán một đáp án cho mọi ảnh luôn được 0.5, nên không hưởng lợi từ việc tập lệch 78/22.
+- Mức pixel: tối đa MCC trung bình theo ảnh. Tô kín cả ảnh được 0.
+
+| Phương pháp | Ngưỡng ảnh | Balanced accuracy | Ngưỡng pixel | MCC pixel |
+|---|---|---|---|---|
+| ELA | 0.37 | 0.507 | 0.32 | 0.093 |
+| Ghost | 0.91 | 0.505 | 0.29 | 0.044 |
+| Nén hai lần | 0.65 | 0.541 | 0.53 | 0.182 |
+
+**Test: 7.601 ảnh (5.950 thật, 1.651 giả, 1.644 mask), ngưỡng giữ nguyên.**
+
+Mức ảnh:
+
+| Phương pháp | Run | Ảnh chấm | AUC [khoảng tin cậy 95%] | F1 | Accuracy | Balanced accuracy |
+|---|---|---|---|---|---|---|
+| ELA | `ffcf55cc…` | 7.601 | 0.410 [0.398, 0.425] | 0.317 | 0.342 | 0.472 |
+| Ghost | `47d352b2…` | 7.599 | 0.398 [0.384, 0.416] | 0.022 | 0.780 | 0.502 |
+| Nén hai lần | `abf1b4a3…` | 6.840 | 0.503 [0.486, 0.519] | 0.165 | 0.705 | 0.500 |
+
+Mức pixel, trung bình theo ảnh:
+
+| Phương pháp | Ảnh đánh giá | IoU | F1 | MCC | AUC pixel, trung vị |
+|---|---|---|---|---|---|
+| ELA | 1.644 | 0.059 | 0.096 | 0.041 | 0.590 |
+| Ghost | 1.644 | 0.094 | 0.148 | 0.075 | 0.579 |
+| Nén hai lần | 1.502 | 0.178 | 0.239 | 0.182 | 0.703 |
+| Đối chứng: tô kín cả ảnh | 1.644 | | 0.172 | 0 | 0.5 |
+
+Cách đọc:
+
+- **Chỉ nén hai lần định vị được vùng ghép.** MCC trên test bằng đúng mức trên validation (0.182), nên ngưỡng không bị khớp quá mức. F1 của ELA và Ghost còn thấp hơn việc tô kín cả ảnh.
+- **Không phương pháp nào phân loại được ảnh thật/giả.** Accuracy 0.780 của Ghost không phải thành tích: 78% tập test là ảnh thật, và Ghost gần như luôn trả lời "thật" (chỉ phát hiện 1,2% ảnh giả).
+- Trên test, 5.332 / 5.950 ảnh thật (90%) cũng có dấu nén hai lần, nên "đã nén lại" không phải bằng chứng sửa ảnh.
+- Đối chứng lối tắt trên test: chỉ dùng loại bảng lượng tử đạt AUC 0.949, chỉ dùng quality ước lượng đạt 0.907. Module không dùng các lối tắt này.
+
 ### Kết quả khảo sát trước khi chốt split
 
 Lệnh chạy cũ (từ thư mục `Aletheia`):
