@@ -79,6 +79,38 @@ def rgb_checkpoint(tmp_path):
     return checkpoint
 
 
+def test_single_image_inference_exports_full_resolution_predictions(rgb_checkpoint, tmp_path, capsys):
+    from aletheia.analyzers.ai_deep import infer
+
+    image = _image(tmp_path / "sample.png", [[90, 120, 150], [100, 140, 180]])
+    output = tmp_path / "predictions"
+    assert infer.main(["--image", str(image), "--checkpoint", str(rgb_checkpoint),
+                       "--device", "cpu", "--output-dir", str(output)]) == 0
+
+    assert "rgb: manipulated (score=0.7311, threshold=0.6000)" in capsys.readouterr().out
+    heatmap = np.load(output / "heatmap.npy", allow_pickle=False)
+    assert heatmap.shape == (2, 3)
+    np.testing.assert_allclose(heatmap, 1 / (1 + np.exp(-1)), rtol=1e-6)
+    with Image.open(output / "heatmap.png") as preview, Image.open(output / "mask.png") as mask:
+        np.testing.assert_array_equal(np.asarray(preview), np.rint(heatmap * 255).astype(np.uint8))
+        np.testing.assert_array_equal(np.asarray(mask), np.full((2, 3), 255, dtype=np.uint8))
+
+
+def test_single_image_inference_preserves_input_at_output_path(rgb_checkpoint, tmp_path, capsys):
+    from aletheia.analyzers.ai_deep import infer
+
+    image = _image(tmp_path / "mask.png", [[90]])
+    original = image.read_bytes()
+    with pytest.raises(SystemExit) as caught:
+        infer.main(["--image", str(image), "--checkpoint", str(rgb_checkpoint),
+                    "--device", "cpu", "--output-dir", str(tmp_path)])
+
+    assert caught.value.code == 1
+    assert "cannot replace" in capsys.readouterr().err
+    assert image.read_bytes() == original
+    assert not (tmp_path / "heatmap.npy").exists()
+
+
 def test_checkpoint_metrics_csv_and_predictions(staged, rgb_checkpoint, tmp_path, capsys):
     argv, root = staged
     release = root / "release"
