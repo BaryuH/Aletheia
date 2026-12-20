@@ -414,7 +414,6 @@ def patchmatch_detect(
     rgb_f64 = rgb.astype(np.float64, copy=False)
     half_p = PATCH_SIZE / 2.0
     heatmap = np.zeros((h, w), dtype=np.float64)
-    confirmed_total = 0
     verified_comps = 0
     verified_cells = 0
     dets: list[float] = []
@@ -438,13 +437,12 @@ def patchmatch_detect(
             min_comp_area=48, seed_radius=12,
         )
         if conf_px >= 120:
-            heatmap = np.maximum(heatmap, hmap_c)
-            confirmed_total += conf_px
+            np.maximum(heatmap, hmap_c, out=heatmap)
             verified_comps += 1
             verified_cells += len(comp)
             dets.append(float(np.median(np.abs(det_j[ys, xs]))))
 
-    if confirmed_total == 0:
+    if not verified_comps:
         return Evidence(
             score=0.0,
             heatmap=np.zeros((h, w), dtype=np.float32),
@@ -454,6 +452,9 @@ def patchmatch_detect(
             repetitive_pattern_suspected=False,
         )
 
+    # NCC confidence is positive exactly on the seeded support of either endpoint.
+    # Count the union across accepted components before blur spreads that support.
+    confirmed_total = np.count_nonzero(heatmap)
     heatmap = gaussian_blur(heatmap, sigma=1.5)
     peak = float(heatmap.max())
     if peak > 0:

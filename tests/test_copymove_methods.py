@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from aletheia.analyzers.copymove_noise import patchmatch
 from aletheia.analyzers.copymove_noise.analyzer import CopyMoveNoiseAnalyzer
 from aletheia.analyzers.copymove_noise.block_dct import dct_matrix
 from aletheia.analyzers.copymove_noise.common import box_mean, gaussian_blur
@@ -179,6 +180,56 @@ def test_translated_copymove_detected_and_localized_by_all_three():
     bd = CopyMoveNoiseAnalyzer(methods=("block_dct",)).analyze(img).details["block_dct"]
     dy, dx = bd["dominant_shift"]
     assert abs(dy - 148.0) <= 12.0 and abs(dx - 148.0) <= 12.0
+
+
+@pytest.mark.parametrize(
+    ("pairs", "endpoints"),
+    [
+        ([(0, 1)], {0, 1}),
+        ([(0, 1), (1, 0)], {0, 1}),
+        ([(0, 1), (1, 2)], {0, 1, 2}),
+        ([(0, 1), (2, 3)], {0, 1, 2, 3}),
+    ],
+    ids=["one-pair", "reversed-pair", "shared-endpoint", "disjoint-pairs"],
+)
+def test_patchmatch_scores_unique_confirmed_support(monkeypatch, pairs, endpoints):
+    tile = np.random.default_rng(123).integers(0, 256, size=(48, 48, 3), dtype=np.uint8)
+    rgb = np.tile(tile, (2, 2, 1))
+    origins = [(2, 2), (2, 18), (18, 18), (18, 2)]  # patch-grid coordinates
+
+    def nearest_neighbors(feats, **kwargs):
+        yy, xx = np.indices(feats.shape[:2])
+        dist = np.full(feats.shape[:2], np.inf)
+        for src, dst in pairs:
+            y, x = origins[src]
+            dy, dx = origins[dst]
+            region = np.s_[y:y + 9, x:x + 9]
+            yy[region] += dy - y
+            xx[region] += dx - x
+            dist[region] = 0
+        return yy, xx, dist
+
+    # Prescribe the exact pre-blur NCC support: 80 pixels at each verified endpoint.
+    centers = [(24, 24), (24, 72), (72, 72), (72, 24)]
+
+    def verify(luma, rgb_f, lap_e, T, src_xy, dst_xy, **kwargs):
+        heatmap = np.zeros_like(luma)
+        for points in (src_xy, dst_xy):
+            x, y = points.mean(axis=0)
+            cy, cx = min(centers, key=lambda c: (c[0] - y)**2 + (c[1] - x)**2)
+            heatmap[cy - 4:cy + 4, cx - 5:cx + 5] = 0.6
+        return heatmap, 160
+
+    monkeypatch.setattr(patchmatch, "run_patchmatch", nearest_neighbors)
+    monkeypatch.setattr(patchmatch, "verify_affine_pair_ncc", verify)
+    result = patchmatch.patchmatch_detect(rgb)
+
+    pixels = 80 * len(endpoints)
+    assert result.details["kept_components"] == len(pairs)
+    assert result.details["confirmed_pixels"] == pixels
+    assert result.score == pytest.approx(pixels / (pixels + 900))
+    for i, center in enumerate(centers):
+        assert (result.heatmap[center] > 0.5) == (i in endpoints)
 
 
 def test_rotated_copymove_breaks_block_dct_but_caught_by_patchmatch_and_sift():

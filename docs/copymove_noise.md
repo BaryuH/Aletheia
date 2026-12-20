@@ -162,7 +162,7 @@ Tốc độ thực tế thuần NumPy trên CPU cho ảnh CoMoFoD kích thước
 
 ## 6. Quy trình chạy thực nghiệm CoMoFoD chuẩn theo `data/splits/comofod.csv`
 
-Tuân thủ tuyệt đối `PHANCONG.md` (không tự chia lại split, luôn đối chiếu **đúng tập ID** trong CSV, chọn ngưỡng **chỉ trên validation**, khóa ngưỡng rồi mới chạy **test**):
+Dùng một checkout sạch của nhánh `copymove-noise`, cài package từ chính checkout đó (`python -m pip install -e ".[dev]"`) và ghi lại kết quả `git rev-parse HEAD`. Dùng thư mục `outputs/validation` và `outputs/test` mới, không trộn với run cũ. Các lệnh dưới đây dùng Bash/Git Bash và chạy từ gốc repo. Không chia lại `data/splits/comofod.csv`.
 
 ### Bước 1: Chuẩn bị môi trường & xếp ảnh theo `data/splits/comofod.csv`
 
@@ -184,7 +184,7 @@ python -m aletheia.analyzers.copymove_noise.experiment \
     --manifest data/splits/comofod.csv \
     --split validation \
     --include-combined \
-    --select-thresholds \
+    --select-thresholds --require-clean \
     --save-heatmaps \
     --output-dir outputs/validation
 
@@ -198,7 +198,9 @@ Lệnh này tự động:
 
 ### Bước 3: Chạy Test (320 ảnh) với ngưỡng đã khóa (tuyệt đối không tinh chỉnh lại)
 
-Chạy từng biến thể với đúng file `locked_<variant>.yaml` của nó:
+Chạy từng biến thể với đúng file `locked_<variant>.yaml` vừa xuất, không dùng YAML của run cũ. `--require-clean` kiểm tra commit sạch khi bắt đầu và kết thúc tính điểm; lúc test còn kiểm tra lock thuộc cùng commit sạch, dataset, manifest và phương pháp. Nguồn ngưỡng lấy từ lock, không khai báo bằng tay.
+
+Ngưỡng mức ảnh và mức pixel được chọn độc lập. Nếu validation không có dữ liệu chấm được ở mức nào, `selected_thresholds` ghi `null` ở mức đó. Giá trị `0.5` chỉ giúp CLI chạy; báo cáo test và CSV đánh dấu `default_no_evidence`, không phải `validation`. Nếu CFA không chấm được ảnh nào, ghi “không chọn được ngưỡng”, `scored = 0`, chỉ số `null`.
 
 ```sh
 for v in cm_block_dct cm_patchmatch cm_keypoint_ransac cm_dwt_noise cm_cfa copymove_noise; do
@@ -209,9 +211,9 @@ for v in cm_block_dct cm_patchmatch cm_keypoint_ransac cm_dwt_noise cm_cfa copym
       --split test \
       --variant "$v" \
       --config "outputs/validation/locked_configs/locked_${v}.yaml" \
-      --thresholds-chosen-on validation \
+      --require-clean \
       --save-heatmaps \
-      --output-dir outputs/test
+      --output-dir outputs/test || exit 1
 done
 
 aletheia-aggregate --output-dir outputs/test > outputs/test/summary.csv
@@ -233,7 +235,9 @@ Tải lên thư mục `Project - CS232/Thành Huy/` trên Google Drive chung.
 
 ## 7. Kết quả thực nghiệm thực tế trên CoMoFoD Small v2 (theo đúng `data/splits/comofod.csv`)
 
-### Bảng tổng hợp Test chính thức v2 (320 ảnh = 160 cặp, khóa ngưỡng từ 80 ảnh Validation)
+### Mốc lịch sử v2 — trước khi sửa PatchMatch (320 ảnh test)
+
+ZIP của run `01e2551e81c84137a852bd3f961aae29` ghi `d8c517e` với thay đổi chưa commit. Bảng dưới không phải kết quả của code hiện tại. Không tái sử dụng ngưỡng v2: chạy lại bước 2 rồi bước 3, sau đó cập nhật PR bằng SHA sạch, `run_id` và ZIP mới. Khi chạy lại dùng **đúng 80/320 ID cũ**, không chỉnh thuật toán theo kết quả test đã xem.
 
 | Biến thể | Ngưỡng khóa (img / pix) | Scored / Tổng | Image AUC | Image F1 | Image Acc | Pixel IoU | Pixel F1 | Pixel MCC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -241,7 +245,7 @@ Tải lên thư mục `Project - CS232/Thành Huy/` trên Google Drive chung.
 | `cm_patchmatch` | `0.05 / 0.05` | 320 / 320 | 0.661 | 0.694 | 0.656 | 0.240 | 0.297 | 0.301 |
 | `cm_keypoint_ransac` | `0.80 / 0.05` | 320 / 320 | **0.700** | 0.536 | 0.638 | 0.322 | 0.371 | 0.374 |
 | `cm_dwt_noise` | `0.05 / 0.05` | 320 / 320 | 0.524 | 0.639 | 0.503 | 0.073 | 0.115 | 0.092 |
-| `cm_cfa` | `0.50 / 0.50` | 0 / 320 | `null` | `null` | `null` | `null` | `null` | `null` |
+| `cm_cfa` | Không chọn được / không chọn được | 0 / 320 | `null` | `null` | `null` | `null` | `null` | `null` |
 | **`copymove_noise`** | **`0.35 / 0.05`** | **320 / 320** | **0.685** | **0.769** | **0.738** | **0.394** | **0.460** | **0.459** |
 
 *(So với bản v1 trước khi thêm cổng Laplacian + Warped RGB+NCC + SIFT spatial bucketing `8×8`, `copymove_noise` tăng mạnh từ Image F1 `0.720 → 0.769`, Accuracy `69.7% → 73.8%`, Pixel IoU `0.317 → 0.394`, Pixel F1 `0.378 → 0.460`, Pixel MCC `0.386 → 0.459`; riêng `cm_patchmatch` tăng Pixel IoU gấp **2.29×** từ `0.105 → 0.240`.)*

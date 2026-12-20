@@ -72,7 +72,7 @@ def test_stage_verify_select_thresholds_and_run_locked_test(tmp_path: Path):
     locked_cfg = val_out / "locked_configs/locked_cm_block_dct.yaml"
     assert locked_cfg.exists()
     locked_data = yaml.safe_load(locked_cfg.read_text(encoding="utf-8"))
-    assert locked_data["provenance"]["chosen_on"] == "validation"
+    assert locked_data["provenance"]["selected_thresholds"]["image"] == locked_data["thresholds"]["image"]
 
     # 3. Locked test run uses validation-chosen config and writes valid benchmark JSON + samples.csv.
     test_out = tmp_path / "out_test"
@@ -83,7 +83,6 @@ def test_stage_verify_select_thresholds_and_run_locked_test(tmp_path: Path):
         "--split", "test",
         "--variant", "cm_block_dct",
         "--config", str(locked_cfg),
-        "--thresholds-chosen-on", "validation",
         "--output-dir", str(test_out),
     ]) == 0
 
@@ -94,7 +93,47 @@ def test_stage_verify_select_thresholds_and_run_locked_test(tmp_path: Path):
     run_path, = test_out.glob("*/run.json")
     run_meta = json.loads(run_path.read_text(encoding="utf-8"))
     assert run_meta["sample_ids"] == ["comofod/002_O.png", "comofod/002_F.png"]
-    assert run_meta["thresholds"]["chosen_on"] == "validation"
+    assert run_meta["thresholds"]["image_source"] == run_meta["thresholds"]["pixel_source"] == "validation"
+    assert run_meta["thresholds"]["validation_run_id"] == locked_data["provenance"]["validation_run_id"]
+
+
+@pytest.mark.parametrize(("variant", "source"), [
+    ("cm_cfa", "default_no_evidence"), ("cm_block_dct", "validation"),
+])
+def test_lock_with_no_masks_distinguishes_missing_pixel_and_image_evidence(tmp_path, variant, source):
+    manifest = tmp_path / "frozen.csv"
+    _write_manifest(manifest, [("001", "validation"), ("002", "test")])
+    for split, case in (("validation", "001"), ("test", "002")):
+        folder = tmp_path / split / "comofod"
+        folder.mkdir(parents=True)
+        for role in ("O", "F"):
+            Image.new("RGB", (80, 80)).save(folder / f"{case}_{role}.png")
+    base = ["--dataset", "comofod", "--variant", variant, "--manifest", str(manifest)]
+    val, out = tmp_path / "selection", tmp_path / "reports"
+    experiment.main([*base, "--split", "validation", "--select-thresholds", "--data-root",
+                     str(tmp_path / "validation"), "--output-dir", str(val)])
+    config = val / "locked_configs" / f"locked_{variant}.yaml"
+    lock = yaml.safe_load(config.read_text(encoding="utf-8"))
+    selection = lock["provenance"]["selected_thresholds"]
+    assert selection["pixel"] is None and selection["pixel_val_f1"] is None
+    assert (selection["image"] is None) == (source == "default_no_evidence")
+    test_args = [*base, "--split", "test", "--config", str(config), "--data-root",
+                 str(tmp_path / "test"), "--output-dir", str(out)]
+    experiment.main(test_args)
+    result, = rows(out)
+    assert result["image_threshold_source"] == source
+    assert result["pixel_threshold_source"] == "default_no_evidence"
+    assert result["pixel_threshold"] == 0.5 and result["pixel_f1"] is None
+    if variant == "cm_cfa":
+        assert result["scored"] == 0 and result["image_f1"] is None
+
+    # A config for another variant or a manually changed threshold cannot masquerade as this lock.
+    with pytest.raises(SystemExit):
+        experiment.main([*test_args, "--variant", "cm_patchmatch"])
+    lock["thresholds"]["pixel"] = 0.8
+    config.write_text(yaml.safe_dump(lock), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        experiment.main(test_args)
 
 
 def test_verify_dataset_ids_rejects_missing_or_extra_samples(tmp_path: Path):

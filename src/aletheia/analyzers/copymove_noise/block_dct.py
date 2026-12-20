@@ -29,6 +29,8 @@ from .common import (
 
 BLOCK_SIZE = 8
 NUM_COEFFS = 16
+# About 8 MiB per float64 stack of 8x8 windows; process at least one complete grid row.
+_BLOCKS_PER_BATCH = 16_384
 
 
 def dct_matrix(n: int = BLOCK_SIZE) -> np.ndarray:
@@ -68,37 +70,51 @@ def extract_dct_features(
     smooth_luma = gaussian_blur(luma, sigma=0.7)
     windows = sliding_window_view(smooth_luma, (BLOCK_SIZE, BLOCK_SIZE))[::stride, ::stride]
     gh, gw = windows.shape[:2]
-    blocks = windows.reshape(-1, BLOCK_SIZE, BLOCK_SIZE)
-
     half = BLOCK_SIZE // 2
     ys_c = slice(half, half + gh * stride, stride)
     xs_c = slice(half, half + gw * stride, stride)
-    lap_grid = lap_e[ys_c, xs_c].ravel()
+    lap_grid = lap_e[ys_c, xs_c]
 
-    # Reject flat blocks AND smooth linear ramps (sky/bokeh) before sorting.
-    variances = blocks.var(axis=(1, 2))
-    active_idx = np.flatnonzero((variances >= min_variance) & (lap_grid >= min_lap))
-    if active_idx.size < 2:
-        empty = np.empty((0, NUM_COEFFS), dtype=np.float64)
-        return (
-            empty,
-            np.empty((0, NUM_COEFFS), dtype=np.int32),
-            np.empty((0, 3), dtype=np.float64),
-            np.empty((0, 2), dtype=np.int32),
-            (gh, gw),
-        )
+    # Count first: allocate the outputs once even when almost every block is textured.
+    # Copy only this strip so var reduces contiguous 8x8 blocks as in the full-grid version.
+    rows = max(1, _BLOCKS_PER_BATCH // gw)
+    starts = range(0, gh, rows)
+    active = np.empty((gh, gw), dtype=bool)
+    for start in starts:
+        strip = slice(start, start + rows)
+        variances = np.ascontiguousarray(windows[strip]).var(axis=(-2, -1))
+        active[strip] = (variances >= min_variance) & (lap_grid[strip] >= min_lap)
 
-    active_blocks = blocks[active_idx] - 128.0
-    dct_blocks = (_C8 @ active_blocks) @ _C8.T
-    features = dct_blocks[:, _ZZ_R, _ZZ_C]
-    quantized = np.rint(features / _Q_STEPS).astype(np.int32)
-    coords = np.column_stack((active_idx // gw, active_idx % gw)).astype(np.int32)
+    n = np.count_nonzero(active)
+    if n < 2:
+        n = 0
+    features = np.empty((n, NUM_COEFFS), dtype=np.float64)
+    quantized = np.empty((n, NUM_COEFFS), dtype=np.int32, order="F")  # contiguous lexsort keys
+    coords = np.empty((n, 2), dtype=np.int32)
+    block_rgb = np.empty((n, 3), dtype=np.float64)
+    if not n:
+        return features, quantized, block_rgb, coords, (gh, gw)
 
-    rgb_f = rgb.astype(np.float64, copy=False)
-    mr = box_mean(rgb_f[..., 0], half)[ys_c, xs_c]
-    mg = box_mean(rgb_f[..., 1], half)[ys_c, xs_c]
-    mb = box_mean(rgb_f[..., 2], half)[ys_c, xs_c]
-    block_rgb = np.stack((mr, mg, mb), axis=-1).reshape(-1, 3)[active_idx]
+    pos = 0
+    for start in starts:
+        ys, xs = np.nonzero(active[start:start + rows])
+        if not ys.size:
+            continue
+        ys += start
+        dest = slice(pos, pos + ys.size)
+        coords[dest, 0], coords[dest, 1] = ys, xs
+        blocks = windows[ys, xs]
+        blocks -= 128.0
+        dct = (_C8 @ blocks) @ _C8.T
+        features[dest] = dct[:, _ZZ_R, _ZZ_C]
+        quantized[dest] = np.rint(features[dest] / _Q_STEPS)
+        pos += ys.size
+
+    del windows, smooth_luma, active, blocks, dct
+    for channel in range(3):
+        means = box_mean(rgb[..., channel], half)[ys_c, xs_c]
+        block_rgb[:, channel] = means[coords[:, 0], coords[:, 1]]
+        del means
     return features, quantized, block_rgb, coords, (gh, gw)
 
 
@@ -111,6 +127,61 @@ def _patch_ncc(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     num = np.einsum("ij,ij->i", a0, b0)
     den = np.sqrt(np.einsum("ij,ij->i", a0, a0) * np.einsum("ij,ij->i", b0, b0)) + 1e-6
     return num / den
+
+
+def _neighbor_votes(
+    features, rgb_means, coords, grid, window, max_feat_sq, max_rgb_diff, min_dist_grid_sq,
+):
+    """Compare sorted neighbors in bounded slices. Keep their indices, not duplicate coordinates."""
+    gh, gw = grid
+    # The signed horizontal bin lies in [-gw//2, gw//2] (canonical dy is nonnegative).
+    span = 2 * (gw // 2) + 1
+    counts = np.zeros((gh // 2 + 1) * span, dtype=np.intp)
+    candidates = []
+    n = len(coords)
+    for offset in range(1, min(window + 1, n)):
+        for start in range(0, n - offset, _BLOCKS_PER_BATCH):
+            stop = min(start + _BLOCKS_PER_BATCH, n - offset)
+            left, right = slice(start, stop), slice(start + offset, stop + offset)
+            df = features[left] - features[right]
+            feat_sq = np.einsum("ij,ij->i", df, df)
+            drgb = np.abs(rgb_means[left] - rgb_means[right]).max(axis=1)
+            ids = np.flatnonzero((feat_sq <= max_feat_sq) & (drgb <= max_rgb_diff)) + start
+            if not ids.size:
+                continue
+            dc = coords[ids + offset] - coords[ids]
+            far = dc[:, 0] * dc[:, 0] + dc[:, 1] * dc[:, 1] >= min_dist_grid_sq
+            if not far.any():
+                continue
+            ids, dc = ids[far], dc[far]
+            flip = (dc[:, 0] < 0) | ((dc[:, 0] == 0) & (dc[:, 1] < 0))
+            dc[flip] *= -1
+            bins = np.rint(dc / 2.0).astype(np.intp)
+            keys = bins[:, 0] * span + bins[:, 1] + gw // 2
+            np.add.at(counts, keys, 1)
+            candidates.append((ids, offset, keys))
+    return counts, candidates
+
+
+def _sample_shift_pairs(candidates, coords, key, count):
+    """Gather only the original [::step] sample for a winning bin, in neighbor visit order."""
+    step = max(1, count // 4000)
+    pa = np.empty(((count + step - 1) // step, 2), dtype=coords.dtype)
+    pb = np.empty_like(pa)
+    pos = skip = 0
+    for ids, offset, keys in candidates:
+        matches = ids[keys == key]
+        selected = matches[skip::step]
+        skip = (skip - matches.size) % step
+        if not selected.size:
+            continue
+        a, b = coords[selected], coords[selected + offset]
+        flip = (b[:, 0] < a[:, 0]) | ((b[:, 0] == a[:, 0]) & (b[:, 1] < a[:, 1]))
+        dest = slice(pos, pos + selected.size)
+        pa[dest] = np.where(flip[:, None], b, a)
+        pb[dest] = np.where(flip[:, None], a, b)
+        pos += selected.size
+    return pa, pb
 
 
 def block_dct_detect(
@@ -133,7 +204,6 @@ def block_dct_detect(
         return Evidence(score=None, heatmap=None, status="too_small")
 
     luma = to_luma(rgb)
-    rgb_f64 = rgb.astype(np.float64, copy=False)
     lap_e = laplacian_energy(luma, radius=3)
 
     features, quantized, block_rgb, coords, (gh, gw) = extract_dct_features(
@@ -153,63 +223,27 @@ def block_dct_detect(
         )
 
     order = np.lexsort(quantized.T[::-1])
+    del quantized
     sorted_feat = features[order]
+    del features
     sorted_rgb = block_rgb[order]
+    del block_rgb
     sorted_coords = coords[order]
+    del coords, order
 
-    min_dist_grid_sq = (min_spatial_px / stride) ** 2
-    max_feat_sq = max_feat_dist * max_feat_dist
-
-    pair_a_list: list[np.ndarray] = []
-    pair_b_list: list[np.ndarray] = []
-    for offset in range(1, min(window + 1, n_blocks)):
-        df = sorted_feat[:-offset] - sorted_feat[offset:]
-        feat_sq = np.einsum("ij,ij->i", df, df)
-        drgb = np.abs(sorted_rgb[:-offset] - sorted_rgb[offset:]).max(axis=1)
-        keep = (feat_sq <= max_feat_sq) & (drgb <= max_rgb_diff)
-        if not np.any(keep):
-            continue
-        c1 = sorted_coords[:-offset][keep]
-        c2 = sorted_coords[offset:][keep]
-        dc = c2 - c1
-        dist_sq = dc[:, 0] * dc[:, 0] + dc[:, 1] * dc[:, 1]
-        far = dist_sq >= min_dist_grid_sq
-        if np.any(far):
-            pair_a_list.append(c1[far])
-            pair_b_list.append(c2[far])
-
-    if not pair_a_list:
-        return Evidence(
-            score=0.0,
-            heatmap=np.zeros((h, w), dtype=np.float32),
-            active_blocks=int(n_blocks),
-            candidate_pairs=0,
-            strong_shifts=0,
-            dominant_shift=None,
-            dominant_pairs=0,
-            repetitive_pattern_suspected=False,
-        )
-
-    pts_a = np.vstack(pair_a_list)
-    pts_b = np.vstack(pair_b_list)
-    shifts = pts_b - pts_a
-    flip = (shifts[:, 0] < 0) | ((shifts[:, 0] == 0) & (shifts[:, 1] < 0))
-    shifts = np.where(flip[:, None], -shifts, shifts)
-    pts_a_c = np.where(flip[:, None], pts_b, pts_a)
-    pts_b_c = np.where(flip[:, None], pts_a, pts_b)
-
-    shift_bins = np.rint(shifts / 2.0).astype(np.int32)
-    key_span = 2 * max(gh, gw) + 5
-    keys = shift_bins[:, 0].astype(np.int64) * key_span + shift_bins[:, 1].astype(np.int64)
-    _, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
-
-    strong_idx = np.flatnonzero(counts >= min_shift_pairs)
+    counts, candidates = _neighbor_votes(
+        sorted_feat, sorted_rgb, sorted_coords, (gh, gw), window,
+        max_feat_dist * max_feat_dist, max_rgb_diff, (min_spatial_px / stride) ** 2,
+    )
+    del sorted_feat, sorted_rgb
+    n_pairs = int(counts.sum())
+    strong_idx = np.flatnonzero(counts >= max(1, min_shift_pairs))
     if strong_idx.size == 0:
         return Evidence(
             score=0.0,
             heatmap=np.zeros((h, w), dtype=np.float32),
             active_blocks=int(n_blocks),
-            candidate_pairs=int(pts_a.shape[0]),
+            candidate_pairs=n_pairs,
             strong_shifts=0,
             dominant_shift=None,
             dominant_pairs=int(counts.max()),
@@ -218,23 +252,15 @@ def block_dct_detect(
 
     # Verify top candidate shifts using sub-stride {-1,0,+1}^2 RGB MAD AND zero-mean NCC.
     strong_order = strong_idx[np.argsort(counts[strong_idx])[::-1]]
-    rgb_f32 = rgb.astype(np.float32, copy=False)
     oy, ox = np.mgrid[0:BLOCK_SIZE:2, 0:BLOCK_SIZE:2]
 
     verified_clusters: list[tuple[int, np.ndarray, np.ndarray, tuple[float, float]]] = []
     for idx in strong_order[:12]:
-        sel = inverse == idx
-        pa = pts_a_c[sel]
-        pb = pts_b_c[sel]
-        if pa.shape[0] > 4000:
-            step = pa.shape[0] // 4000
-            pa_chk, pb_chk = pa[::step], pb[::step]
-        else:
-            pa_chk, pb_chk = pa, pb
+        pa_chk, pb_chk = _sample_shift_pairs(candidates, sorted_coords, idx, counts[idx])
 
         ay = pa_chk[:, 0:1, None] * stride + oy[None, :, :]
         ax = pa_chk[:, 1:2, None] * stride + ox[None, :, :]
-        patch_a = rgb_f32[ay, ax]
+        patch_a = rgb[ay, ax].astype(np.float32, copy=False)
         by0 = pb_chk[:, 0:1, None] * stride + oy[None, :, :]
         bx0 = pb_chk[:, 1:2, None] * stride + ox[None, :, :]
 
@@ -245,7 +271,7 @@ def block_dct_detect(
             by_s = np.clip(by0 + dy_sub, 0, h - 1)
             for dx_sub in (-1, 0, 1):
                 bx_s = np.clip(bx0 + dx_sub, 0, w - 1)
-                patch_b = rgb_f32[by_s, bx_s]
+                patch_b = rgb[by_s, bx_s].astype(np.float32, copy=False)
                 mad = np.abs(patch_a - patch_b).mean(axis=(1, 2, 3))
                 good = (mad <= max_patch_mad) & (_patch_ncc(patch_a, patch_b) >= min_patch_ncc)
                 if int(good.sum()) > int(best_good.sum()):
@@ -261,12 +287,13 @@ def block_dct_detect(
             )
             verified_clusters.append((n_good, pa_chk[best_good], pb_chk[best_good], shift_px))
 
+    del candidates, counts, sorted_coords, strong_idx, strong_order
     if not verified_clusters:
         return Evidence(
             score=0.0,
             heatmap=np.zeros((h, w), dtype=np.float32),
             active_blocks=int(n_blocks),
-            candidate_pairs=int(pts_a.shape[0]),
+            candidate_pairs=n_pairs,
             strong_shifts=0,
             dominant_shift=None,
             dominant_pairs=0,
@@ -283,6 +310,7 @@ def block_dct_detect(
     best_shift_px = None
     best_pairs = 0
     half_b = BLOCK_SIZE / 2.0
+    rgb_f64 = rgb.astype(np.float64, copy=False)
 
     for cnt, pa_v, pb_v, (dy_px, dx_px) in verified_clusters[:3]:
         T = np.array([[1.0, 0.0, dx_px], [0.0, 1.0, dy_px]], dtype=np.float64)
@@ -294,18 +322,20 @@ def block_dct_detect(
             min_comp_area=48, seed_radius=10,
         )
         if conf_px >= 100:
-            heatmap = np.maximum(heatmap, hmap_c)
+            np.maximum(heatmap, hmap_c, out=heatmap)
             total_confirmed += conf_px
             if best_shift_px is None:
                 best_shift_px = (dy_px, dx_px)
                 best_pairs = cnt
+        del hmap_c
 
+    del rgb_f64
     if total_confirmed == 0:
         return Evidence(
             score=0.0,
             heatmap=np.zeros((h, w), dtype=np.float32),
             active_blocks=int(n_blocks),
-            candidate_pairs=int(pts_a.shape[0]),
+            candidate_pairs=n_pairs,
             strong_shifts=strong_shift_count,
             dominant_shift=verified_clusters[0][3],
             dominant_pairs=verified_clusters[0][0],
@@ -331,7 +361,7 @@ def block_dct_detect(
         score=score,
         heatmap=heatmap.astype(np.float32),
         active_blocks=int(n_blocks),
-        candidate_pairs=int(pts_a.shape[0]),
+        candidate_pairs=n_pairs,
         strong_shifts=strong_shift_count,
         dominant_shift=best_shift_px,
         dominant_pairs=best_pairs,
