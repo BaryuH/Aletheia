@@ -5,6 +5,7 @@ import json
 from math import isfinite
 from pathlib import Path
 from random import Random
+from shutil import copyfile
 from uuid import uuid4
 
 import numpy as np
@@ -17,6 +18,7 @@ from aletheia.core.io import load_image, load_mask
 from aletheia.core.schema import ImageSample
 from aletheia.datasets import create_dataset
 
+from .config import add_training_arguments, resolve_training_arguments
 from .model import (
     CHECKPOINT_FORMAT,
     VARIANTS,
@@ -192,28 +194,21 @@ def main() -> None:
     parser.add_argument("--dataset-config", type=Path, default=Path("configs/datasets.yaml"))
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/ai-deep"))
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
-    parser.add_argument("--epochs", type=int, default=10)
-    parser.add_argument("--image-size", type=int, default=128)
-    parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--learning-rate", type=float, default=0.001)
-    parser.add_argument("--workers", type=int, default=0)
-    parser.add_argument("--cpu-threads", type=int, default=4)
-    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--limit-per-class", type=int, help="smoke run: limit each class in each split")
+    parser.add_argument("--benchmark-every", type=int, help="save best-so-far snapshots every N completed epochs")
+    add_training_arguments(parser)
     args = parser.parse_args()
-    if args.image_size < 16 or args.image_size % 4:
-        parser.error("--image-size must be divisible by 4 and at least 16")
-    if min(args.epochs, args.batch_size, args.cpu_threads) < 1 or args.workers < 0:
-        parser.error("epochs, batch size and CPU threads must be positive; workers cannot be negative")
-    if not isfinite(args.learning_rate) or args.learning_rate <= 0:
-        parser.error("--learning-rate must be finite and positive")
+    if args.benchmark_every is not None and args.benchmark_every < 1:
+        parser.error("--benchmark-every must be positive")
     if args.limit_per_class is not None and args.limit_per_class < 1:
         parser.error("--limit-per-class must be positive")
+    resolve_training_arguments(parser, args, variant=args.variant)
 
     try:
         device = resolve_device(args.device)
     except ValueError as exc:
         parser.error(str(exc))
+    is_cuda = device.type == "cuda"
     torch.set_num_threads(args.cpu_threads)
     torch.manual_seed(args.seed)
 
@@ -225,7 +220,7 @@ def main() -> None:
               flush=True)
     loaders = {split: DataLoader(dataset, batch_size=args.batch_size, shuffle=split == "train",
                                  num_workers=args.workers, persistent_workers=args.workers > 0,
-                                 pin_memory=device.type == "cuda",
+                                 pin_memory=is_cuda,
                                  generator=torch.Generator().manual_seed(args.seed))
                for split, dataset in datasets.items()}
 
@@ -235,13 +230,19 @@ def main() -> None:
     optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate)
     history = []
     best = None
+    milestones = []
     validation_fft = None
     for epoch in range(1, args.epochs + 1):
+        if is_cuda:
+            torch.cuda.reset_peak_memory_stats(device)
         loss = _train_epoch(model, loaders["train"], optimizer, device)
         validation, spectral = _validate(model, loaders["val"], device, measure_fft=epoch == 1)
         if spectral is not None:
             validation_fft = spectral
         metrics = {"epoch": epoch, "train_loss": loss, **validation}
+        if is_cuda:
+            metrics["cuda_peak_allocated_mib"] = torch.cuda.max_memory_allocated(device) / (1024**2)
+            metrics["cuda_peak_reserved_mib"] = torch.cuda.max_memory_reserved(device) / (1024**2)
         if not all(map(isfinite, metrics.values())):
             raise FloatingPointError(f"non-finite metrics at epoch {epoch}")
         history.append(metrics)
@@ -253,6 +254,16 @@ def main() -> None:
                         "image_threshold": best["image_threshold"],
                         "pixel_threshold": best["pixel_threshold"],
                         "model_state_dict": model.state_dict()}, run_dir / "best.pt")
+        stop = args.patience and epoch - best["epoch"] == args.patience and epoch < args.epochs
+        if args.benchmark_every and (epoch % args.benchmark_every == 0 or stop or epoch == args.epochs):
+            snapshot = run_dir / f"best-epoch-{best['epoch']:03d}.pt"
+            if not milestones or milestones[-1]["best_epoch"] != best["epoch"]:
+                copyfile(run_dir / "best.pt", snapshot)
+            milestones.append({"milestone": epoch, "best_epoch": best["epoch"], "checkpoint": snapshot.name})
+        if stop:
+            print(f"Early stopping at epoch {epoch}: no new best validation selection_score for "
+                  f"{args.patience} consecutive epochs (best epoch {best['epoch']}).", flush=True)
+            break
 
     report = {
         "settings": {key: str(value) if isinstance(value, Path) else value
@@ -280,8 +291,12 @@ def main() -> None:
                            "sample_ids": [s.sample_id for s in dataset.samples]}
                    for split, dataset in datasets.items()},
         "best": best,
+        "epochs_ran": len(history),
+        "stopped_early": len(history) < args.epochs,
         "history": history,
     }
+    if args.benchmark_every:
+        report["milestones"] = milestones
     (run_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"Checkpoint: {run_dir / 'best.pt'}\nReport: {run_dir / 'report.json'}")
 

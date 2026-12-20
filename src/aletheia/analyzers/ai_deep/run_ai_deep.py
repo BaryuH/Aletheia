@@ -15,14 +15,14 @@ from PIL import Image
 
 from aletheia.datasets import create_dataset
 
+from .config import REPO_ROOT, add_training_arguments, resolve_training_arguments, training_cli
 from .model import VARIANTS, resolve_device
 
-_REPO = Path(__file__).resolve().parents[4]
-_DATASET_CONFIG = _REPO / "configs/datasets.yaml"
+_DATASET_CONFIG = REPO_ROOT / "configs/datasets.yaml"
 
 
 def _manifest(dataset: str) -> Path:
-    return _REPO / "data/splits" / f"{dataset}.csv"
+    return REPO_ROOT / "data/splits" / f"{dataset}.csv"
 
 
 def _rows(dataset: str) -> list[dict[str, str]]:
@@ -31,7 +31,7 @@ def _rows(dataset: str) -> list[dict[str, str]]:
 
 
 def _run(module: str, *args: str | Path | int, stdout=None) -> None:
-    subprocess.run([sys.executable, "-m", module, *map(str, args)], cwd=_REPO, check=True, stdout=stdout)
+    subprocess.run([sys.executable, "-m", module, *map(str, args)], cwd=REPO_ROOT, check=True, stdout=stdout)
 
 
 def _extract(archive: Path, target: Path, folders: tuple[str, ...]) -> None:
@@ -149,20 +149,22 @@ def main() -> None:
     parser.add_argument("--cocoglide", type=Path, help="CocoGlide.zip or an already staged parent of cocoglide/")
     parser.add_argument("--checkpoints-from", type=Path,
                         help="existing run containing <variant>/<id>/best.pt and report.json; skip training")
-    parser.add_argument("--output-dir", type=Path, default=_REPO / "outputs", help="parent for a new result directory")
+    parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "outputs", help="parent for a new result directory")
     parser.add_argument("--work-dir", type=Path, help="parent for temporary data (defaults to the system temp directory)")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
-    parser.add_argument("--epochs", type=int, default=10)
-    parser.add_argument("--image-size", type=int, default=128)
-    parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--save-predictions", action="store_true", help="save full-resolution heatmaps and binary masks")
+    add_training_arguments(parser)
     args = parser.parse_args()
     if not (args.autosplice or args.cocoglide):
         parser.error("provide --autosplice and/or --cocoglide")
     if args.autosplice is None and args.checkpoints_from is None:
         parser.error("CocoGlide-only runs require --checkpoints-from; train on AutoSplice, never on CocoGlide")
-    if min(args.epochs, args.batch_size) < 1 or args.image_size < 16 or args.image_size % 4:
-        parser.error("epochs and batch size must be positive; image size must be at least 16 and divisible by 4")
+    training_options = {}
+    if args.checkpoints_from is None:
+        for variant in VARIANTS:
+            variant_args = argparse.Namespace(**vars(args))
+            resolve_training_arguments(parser, variant_args, variant=variant)
+            training_options[variant] = training_cli(variant_args)
 
     try:
         device = resolve_device(args.device).type
@@ -181,10 +183,9 @@ def main() -> None:
                          if args.autosplice is not None else None)
             coco_root = _cocoglide(args.cocoglide.resolve(), scratch) if args.cocoglide is not None else None
             if checkpoints is None:
-                for variant in VARIANTS:
+                for variant, options in training_options.items():
                     _run("aletheia.analyzers.ai_deep.train", "--variant", variant, "--device", device,
-                         "--split-root", auto_root, "--epochs", args.epochs, "--image-size", args.image_size,
-                         "--batch-size", args.batch_size, "--output-dir", run_root / variant)
+                         "--split-root", auto_root, "--output-dir", run_root / variant, *options)
                 checkpoints = _checkpoints(run_root, splits)
             if auto_root is not None:
                 _benchmark("autosplice", auto_root / "test", run_root, checkpoints, device, args.save_predictions)

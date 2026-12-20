@@ -30,20 +30,32 @@ aletheia-aggregate --output-dir outputs/validation
 
 The benchmark writes JSON reports to `outputs/`; the aggregation command prints a CSV summary. Without a checkpoint, `ai_deep` reports abstentions.
 
-## Train and evaluate AI inpainting localization
+## Train and evaluate AI inpainting localization using deep-ai pipeline
 
-### One command on Colab
+The trainer selects a YAML file using `--variant`. The epoch limits match the checkpoints in the [AI-deep submission](docs/ai_deep.md#63-bộ-checkpoint-bàn-giao-theo-iou-cocoglide).
 
-Select a GPU runtime with Python 3.12, mount Drive, and install the checkout with `python -m pip install -e ".[deep]"`. If the repo and both publisher ZIPs are under `MyDrive/cs232-aletheia`, run:
+
+| Variant | Training configuration                       | Batch size | Submitted checkpoint |
+| ------- | -------------------------------------------- | ----------: | -------------------- |
+| RGB     | [rgb.yaml](configs/ai_deep/rgb.yaml)         | 64         | `rgb-256-e068`       |
+| SRM     | [srm.yaml](configs/ai_deep/srm.yaml)         | 64         | `srm-256-e020`       |
+| RGB+SRM | [rgb-srm.yaml](configs/ai_deep/rgb-srm.yaml) | 64         | `rgb-srm-256-e009`   |
+
+
+The current configurations train for 68, 20, and 9 epochs respectively, with early stopping disabled. All three use 256×256 input, a learning rate of `0.001`, and seed 42. The original experiments allowed up to 100 epochs with patience 10 and used batch sizes 64, 32, and 32. For a custom run, `--config experiment.yaml` can override selected fields from the variant file. Explicit command-line flags take priority. Use `--patience` if you want to enable early stopping.
+
+### Run the pipeline locally
+
+From the repo root, install the training dependencies and pass the publisher ZIPs or already staged dataset directories:
 
 ```sh
-base=/content/drive/MyDrive/cs232-aletheia
-python -m aletheia.analyzers.ai_deep.run_ai_deep \
-  --autosplice "$base/AutoSplice.zip" --cocoglide "$base/CocoGlide.zip" \
-  --work-dir /content --output-dir "$base/runs" --device cuda
+python -m pip install -e ".[deep]"
+python -m aletheia.analyzers.ai_deep.run_ai_deep --autosplice data/raw/AutoSplice.zip --cocoglide data/raw/CocoGlide.zip --output-dir outputs --device auto
 ```
 
-The runner stages both frozen manifests on local storage, trains RGB, SRM, and RGB+SRM on AutoSplice, and writes separate AutoSplice and CocoGlide JSON/CSV results on Drive. To evaluate CocoGlide without retraining, omit `--autosplice` and pass `--checkpoints-from` with the previous run directory that contains `rgb/`, `srm/`, and `rgb-srm/`. The runner checks that those checkpoints' training reports use the official AutoSplice train and validation IDs. Keep `--save-predictions` off unless you need full-resolution heatmaps and masks on disk.
+The runner stages both frozen manifests, trains each variant with its own configuration on AutoSplice, and writes separate AutoSplice and CocoGlide JSON/CSV results. A `--config` file or explicit training flags apply to all three variants in this command. To evaluate CocoGlide without retraining, omit `--autosplice` and pass `--checkpoints-from` with the previous run directory that contains `rgb/`, `srm/`, and `rgb-srm/`. The runner checks the training reports against the official AutoSplice train and validation IDs. Use `--save-predictions` to export full-resolution heatmaps and masks.
+
+On Colab or Kaggle, make the repo and datasets available in the notebook, open the repo as the working directory, and use the same commands. Set `--device cuda` on a GPU runtime with CUDA-enabled PyTorch and adjust the dataset and output paths to the notebook's storage.
 
 ### Run the stages separately
 
@@ -51,20 +63,20 @@ For shared results, stage the [frozen AutoSplice IDs](data/README.md#frozen-benc
 
 ```sh
 python -m pip install -e ".[deep]"
-python -m aletheia.datasets.stage_autosplice --source /content/AutoSplice --output-root /content/autosplice-split
-python -m aletheia.analyzers.ai_deep.train --variant rgb --split-root /content/autosplice-split --device auto
-python -m aletheia.analyzers.ai_deep.train --variant srm --split-root /content/autosplice-split --device auto
-python -m aletheia.analyzers.ai_deep.train --variant rgb-srm --split-root /content/autosplice-split --device auto
+python -m aletheia.datasets.stage_autosplice --source data/raw/AutoSplice_ --output-root data/raw/autosplice-split
+python -m aletheia.analyzers.ai_deep.train --variant rgb --split-root data/raw/autosplice-split --device auto
+python -m aletheia.analyzers.ai_deep.train --variant srm --split-root data/raw/autosplice-split --device auto
+python -m aletheia.analyzers.ai_deep.train --variant rgb-srm --split-root data/raw/autosplice-split --device auto
 ```
 
-The paths above are for Colab with the repo as the working directory. Locally, replace `/content/AutoSplice` with the folder containing `Authentic`, `Forged_JPEG75`, and `Mask`, and use a fresh output directory such as `data/raw/autosplice-split`.
+The staging source contains `Authentic`, `Forged_JPEG75`, and `Mask`. To save the validation-best checkpoint at each ten-epoch milestone, add `--benchmark-every 10` to each training command. Supply the saved `best-epoch-*.pt` file to the benchmark when evaluating a milestone.
 
-To check the training path quickly, add `--epochs 1 --image-size 64 --limit-per-class 8`. The SRM branch uses fixed spatial high-pass residuals. The training report's FFT summary compares the high-frequency power fraction on validation; it is a diagnostic, not a second spatial input to the model. Training reads `train` and `val` only and prints the path of its new `best.pt` under `outputs/ai-deep/`. Choose a CUDA-enabled PyTorch build before using `--device cuda`.
+To check the training path quickly, add `--epochs 1 --image-size 64 --batch-size 8 --workers 0 --limit-per-class 8`. The SRM branch uses fixed spatial high-pass residuals. The training report's FFT summary compares the high-frequency power fraction on validation. Training reads `train` and `val` only and prints the path of its new `best.pt` under `outputs/ai-deep/`. Choose a CUDA-enabled PyTorch build before using `--device cuda`.
 
 For each trained checkpoint, pass its printed path to the benchmark on the same `test` split:
 
 ```sh
-aletheia-benchmark --dataset autosplice --analyzers ai_deep --data-root /content/autosplice-split/test --ai-deep-checkpoint path/to/best.pt --prediction-dir outputs/ai-deep-predictions
+aletheia-benchmark --dataset autosplice --analyzers ai_deep --data-root data/raw/autosplice-split/test --ai-deep-checkpoint path/to/best.pt --prediction-dir outputs/ai-deep-predictions
 aletheia-aggregate --output-dir outputs
 ```
 
