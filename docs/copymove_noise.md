@@ -235,22 +235,26 @@ Tải lên thư mục `Project - CS232/Thành Huy/` trên Google Drive chung.
 
 ## 7. Kết quả thực nghiệm thực tế trên CoMoFoD Small v2 (theo đúng `data/splits/comofod.csv`)
 
-### Mốc lịch sử v2 — trước khi sửa PatchMatch (320 ảnh test)
+### Kết quả sau khi sửa PatchMatch
 
-ZIP của run `01e2551e81c84137a852bd3f961aae29` ghi `d8c517e` với thay đổi chưa commit. Bảng dưới không phải kết quả của code hiện tại. Không tái sử dụng ngưỡng v2: chạy lại bước 2 rồi bước 3, sau đó cập nhật PR bằng SHA sạch, `run_id` và ZIP mới. Khi chạy lại dùng **đúng 80/320 ID cũ**, không chỉnh thuật toán theo kết quả test đã xem.
+Lần chạy Kaggle từ commit sạch `6cd00c1` khóa ngưỡng trên 80 ảnh validation rồi chấm lại đúng 320 ảnh test của lần trước. Bản gộp (`run_id` `2b0dfc8266c04cfbbe0d216712dd2ac0`) đạt **F1 mức ảnh 0,769 trên 320 ảnh** và **IoU pixel trung bình 0,393 trên 160 ảnh có mask**.
 
 | Biến thể | Ngưỡng khóa (img / pix) | Scored / Tổng | Image AUC | Image F1 | Image Acc | Pixel IoU | Pixel F1 | Pixel MCC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `cm_block_dct` | `0.05 / 0.05` | 320 / 320 | 0.588 | 0.632 | 0.628 | 0.119 | 0.161 | 0.160 |
-| `cm_patchmatch` | `0.05 / 0.05` | 320 / 320 | 0.661 | 0.694 | 0.656 | 0.240 | 0.297 | 0.301 |
+| `cm_patchmatch` | `0.05 / 0.05` | 320 / 320 | 0.660 | 0.691 | 0.653 | 0.241 | 0.296 | 0.298 |
 | `cm_keypoint_ransac` | `0.80 / 0.05` | 320 / 320 | **0.700** | 0.536 | 0.638 | 0.322 | 0.371 | 0.374 |
 | `cm_dwt_noise` | `0.05 / 0.05` | 320 / 320 | 0.524 | 0.639 | 0.503 | 0.073 | 0.115 | 0.092 |
 | `cm_cfa` | Không chọn được / không chọn được | 0 / 320 | `null` | `null` | `null` | `null` | `null` | `null` |
-| **`copymove_noise`** | **`0.35 / 0.05`** | **320 / 320** | **0.685** | **0.769** | **0.738** | **0.394** | **0.460** | **0.459** |
+| **`copymove_noise`** | **`0.35 / 0.05`** | **320 / 320** | **0.683** | **0.769** | **0.738** | **0.393** | **0.459** | **0.459** |
+
+### Phân tích lịch sử v2 — trước khi sửa PatchMatch
+
+Các so sánh theo phiên bản, nhóm biến đổi và ca ảnh dưới đây thuộc run cũ `01e2551e81c84137a852bd3f961aae29` (`d8c517e`, có thay đổi chưa commit), không phải lần chạy Kaggle ở bảng trên.
 
 *(So với bản v1 trước khi thêm cổng Laplacian + Warped RGB+NCC + SIFT spatial bucketing `8×8`, `copymove_noise` tăng mạnh từ Image F1 `0.720 → 0.769`, Accuracy `69.7% → 73.8%`, Pixel IoU `0.317 → 0.394`, Pixel F1 `0.378 → 0.460`, Pixel MCC `0.386 → 0.459`; riêng `cm_patchmatch` tăng Pixel IoU gấp **2.29×** từ `0.105 → 0.240`.)*
 
-### So sánh theo 5 nhóm phép biến đổi (160 cặp Test v2)
+#### So sánh theo 5 nhóm phép biến đổi (160 cặp Test v2)
 
 | Nhóm biến đổi | `cm_block_dct` (AUC / IoU) | `cm_patchmatch` (AUC / IoU) | `cm_keypoint_ransac` (AUC / IoU) | `copymove_noise` (AUC / IoU) |
 |---|---:|---:|---:|---:|
@@ -260,7 +264,7 @@ ZIP của run `01e2551e81c84137a852bd3f961aae29` ghi `d8c517e` với thay đổi
 | **DISTORTION** (31 cặp) | `0.69 / 0.17` | `0.81 / 0.34` | `0.76 / 0.37` | **`0.83 / 0.51`** |
 | **COMBINATION** (33 cặp) | `0.57 / 0.08` | `0.67 / 0.20` | **`0.72`** / `0.32` | `0.68` / **`0.39`** |
 
-### Ca đúng & ca sai điển hình trên Test để trình bày khi vấn đáp
+#### Ca đúng & ca sai điển hình trên Test v2
 - **Định vị xuất sắc (`70/160` ca đạt Pixel IoU ≥ 0.50):** `149_F.png` (DISTORTION → IoU `0.967`, F1 `0.983`), `040_F.png` (TRANSLATION → IoU `0.963`), `139_F.png` (DISTORTION → IoU `0.959`), `075_F.png` (ROTATION → SIFT IoU `0.953`).
 - **False Negative (vùng cực nhỏ < 1% diện tích):** `055_F.png` (`701 px` ≈ 0.57%), `011_F.png` (`1282 px` ≈ 0.98%) — quá ít góc SIFT và nhỏ hơn cửa sổ DLF `5×5`.
 - **False Positive (hoa văn lặp tự nhiên cục bộ trên ảnh gốc `_O`):** cảnh thật chứa hàng rào/gạch lát lặp trong vùng hẹp (5–25% ảnh).
