@@ -267,18 +267,16 @@ def test_checkpoint_failure_does_not_write_outputs(staged, malformed, tmp_path, 
     assert not predictions.exists()
 
 
-def test_env_paths_and_reserved_attack(staged, tmp_path, monkeypatch, capsys):
+def test_env_paths_and_perturbed_report(staged, tmp_path, monkeypatch, capsys):
     argv, root = staged
     out = tmp_path / "env-out"
     monkeypatch.setenv("ALETHEIA_DATA_ROOT", str(root))
     monkeypatch.setenv("ALETHEIA_OUTPUT_DIR", str(out))
-    with pytest.raises(SystemExit) as caught:
-        run_benchmark.main([*argv, "--attack", "blur"])
-    assert caught.value.code != 0
-    assert "not implemented" in capsys.readouterr().err
-    assert not list(out.glob("*.json"))
-    assert run_benchmark.main(argv) == 0
-    assert Path(capsys.readouterr().out.strip()).parent == out
+    assert run_benchmark.main([*argv, "--attack", "blur", "--analyzers", "jpeg_struct"]) == 0
+    path = Path(capsys.readouterr().out.strip())
+    assert path.parent == out
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["attack"] == "blur" and report["samples"] == 2
     assert aggregate_results.main([]) == 0
     assert "casia2" in capsys.readouterr().out
 

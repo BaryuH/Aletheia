@@ -3,6 +3,7 @@
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -60,19 +61,47 @@ def test_baseline_preserves_encoded_and_decoded_input(image: LoadedImage) -> Non
     assert apply_profile("none", image) is image
 
 
-RESERVED_PROFILES = (
+PROFILES = (
     "jpeg_recompress", "social_resize", "screen_recapture", "gaussian_noise", "blur", "color_jitter"
 )
 
 
-@pytest.mark.parametrize("profile", RESERVED_PROFILES)
-def test_reserved_attack_never_reports_baseline_as_perturbed(profile: str, image: LoadedImage) -> None:
+@pytest.fixture
+def patterned() -> Image.Image:
+    y, x = np.indices((31, 53))
+    pixels = np.stack((17 * x + 11 * y, 128 * ((x + y) % 2), 3 * x * y), axis=-1)
+    return Image.fromarray(pixels.astype(np.uint8))
+
+
+def _encoded(raster: Image.Image, fmt: str, **options) -> LoadedImage:
+    with BytesIO() as stream:
+        raster.save(stream, format=fmt, **options)
+        return decode_image(stream.getvalue())
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+@pytest.mark.parametrize("fmt", ("JPEG", "PNG", "TIFF"))
+def test_profiles_return_deterministic_geometry_preserving_evidence(profile, fmt, patterned) -> None:
     assert profile in list_profiles()
-    with pytest.raises(NotImplementedError, match=profile):
-        apply_profile(profile, image)
+    source = _encoded(patterned, fmt)
+    result = apply_profile(profile, source)
+    assert result.raw_bytes != source.raw_bytes
+    assert result.raw_bytes == apply_profile(profile, source).raw_bytes
+    with Image.open(BytesIO(result.raw_bytes)) as decoded:
+        assert decoded.format == ("JPEG" if profile == "jpeg_recompress" or fmt == "JPEG" else "PNG")
+        assert decoded.mode == "RGB" and decoded.size == patterned.size
+        np.testing.assert_array_equal(result.rgb, np.asarray(decoded))
+    assert np.any(result.rgb != source.rgb)
 
 
-def test_unknown_profile_is_distinct_from_unimplemented(image: LoadedImage) -> None:
+def test_noise_seed_depends_on_source_file_not_just_pixels(patterned) -> None:
+    a = _encoded(patterned, "PNG", compress_level=0)
+    b = _encoded(patterned, "PNG", compress_level=9)
+    np.testing.assert_array_equal(a.rgb, b.rgb)
+    assert np.any(apply_profile("gaussian_noise", a).rgb != apply_profile("gaussian_noise", b).rgb)
+
+
+def test_unknown_profile_never_falls_back(image: LoadedImage) -> None:
     with pytest.raises(ValueError, match="no_such_profile"):
         apply_profile("no_such_profile", image)
 

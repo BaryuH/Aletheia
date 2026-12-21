@@ -30,6 +30,8 @@ aletheia-aggregate --output-dir outputs/validation
 
 The benchmark writes a JSON report; the aggregation command prints a CSV summary. `--sample-scores` saves scores and labels by sample ID for auditing, not image bytes. `analyzers.fusion.contributors_histogram` counts how many input modules scored each image. Fusion reports no pixel metrics. To include AI-deep, select `ai_deep` and pass `--ai-deep-checkpoint`; without weights it abstains. The default fusion threshold of `0.5` is not a validation-selected threshold.
 
+For the four-dataset paired test with locked thresholds, see [robustness profiles and evaluation protocol](docs/robustness-profiles.md).
+
 ## AI-deep pipeline
 
 ### Training
