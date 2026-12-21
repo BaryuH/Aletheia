@@ -60,6 +60,146 @@ def test_cli_selection_abstentions_and_csv(staged, tmp_path, monkeypatch, capsys
     assert all(row["image_f1"] == "" and row["abstained"] == "2" and row["dataset"] == "casia2" for row in rows)
 
 
+@pytest.fixture
+def rgb_checkpoint(tmp_path):
+    torch = pytest.importorskip("torch")
+    from aletheia.analyzers.ai_deep.model import CHECKPOINT_FORMAT, SegmentationModel
+
+    model = SegmentationModel("rgb")
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+        model.head.bias.fill_(1)
+    checkpoint = tmp_path / "rgb.pt"
+    torch.save({
+        "format": CHECKPOINT_FORMAT, "variant": "rgb", "image_size": 16, "epoch": 1,
+        "image_threshold": 0.6, "pixel_threshold": 0.7,
+        "model_state_dict": model.state_dict(),
+    }, checkpoint)
+    return checkpoint
+
+
+def test_single_image_inference_exports_full_resolution_predictions(rgb_checkpoint, tmp_path, capsys):
+    from aletheia.analyzers.ai_deep import infer
+
+    image = _image(tmp_path / "sample.png", [[90, 120, 150], [100, 140, 180]])
+    output = tmp_path / "predictions"
+    assert infer.main(["--image", str(image), "--checkpoint", str(rgb_checkpoint),
+                       "--device", "cpu", "--output-dir", str(output)]) == 0
+
+    assert "rgb: manipulated (score=0.7311, threshold=0.6000)" in capsys.readouterr().out
+    heatmap = np.load(output / "heatmap.npy", allow_pickle=False)
+    assert heatmap.shape == (2, 3)
+    np.testing.assert_allclose(heatmap, 1 / (1 + np.exp(-1)), rtol=1e-6)
+    with Image.open(output / "heatmap.png") as preview, Image.open(output / "mask.png") as mask:
+        np.testing.assert_array_equal(np.asarray(preview), np.rint(heatmap * 255).astype(np.uint8))
+        np.testing.assert_array_equal(np.asarray(mask), np.full((2, 3), 255, dtype=np.uint8))
+
+
+def test_single_image_inference_preserves_input_at_output_path(rgb_checkpoint, tmp_path, capsys):
+    from aletheia.analyzers.ai_deep import infer
+
+    image = _image(tmp_path / "mask.png", [[90]])
+    original = image.read_bytes()
+    with pytest.raises(SystemExit) as caught:
+        infer.main(["--image", str(image), "--checkpoint", str(rgb_checkpoint),
+                    "--device", "cpu", "--output-dir", str(tmp_path)])
+
+    assert caught.value.code == 1
+    assert "cannot replace" in capsys.readouterr().err
+    assert image.read_bytes() == original
+    assert not (tmp_path / "heatmap.npy").exists()
+
+
+def test_checkpoint_metrics_csv_and_predictions(staged, rgb_checkpoint, tmp_path, capsys):
+    argv, root = staged
+    release = root / "release"
+    _image(release / "Tp" / "tampered.png", [[90, 120, 150], [100, 140, 180]])
+    (release / "masks").mkdir()
+    _image(release / "masks" / "tampered.png", [[255, 255, 255], [0, 0, 0]])
+    out = tmp_path / "reports"
+    prediction_root = tmp_path / "predictions"
+    assert run_benchmark.main([
+        *argv, "--data-root", str(root), "--output-dir", str(out),
+        "--analyzers", "jpeg_struct", "ai_deep", "--ai-deep-checkpoint", str(rgb_checkpoint),
+        "--ai-deep-device", "cpu", "--prediction-dir", str(prediction_root),
+    ]) == 0
+    path = Path(capsys.readouterr().out.strip())
+    assert path.parent == out
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["thresholds"] == {"image": 0.8, "pixel": 0.9}
+    deep = report["analyzers"]["ai_deep"]
+    assert deep["checkpoint"] == str(rgb_checkpoint.resolve())
+    assert deep["variant"] == "rgb"
+    assert deep["thresholds"] == {"image": 0.6, "pixel": 0.7}
+    assert (deep["image_evaluated"], deep["pixel_evaluated"]) == (2, 1)
+    assert deep["metrics"] == pytest.approx({
+        "image_auc": 0.5, "image_f1": 2 / 3, "image_accuracy": 0.5,
+        "pixel_iou": 0.5, "pixel_f1": 2 / 3, "pixel_mcc": 0,
+    })
+
+    directory = Path(deep["prediction_dir"])
+    assert directory == prediction_root / report["run_id"]
+    expected_shapes = {"casia2/Au/original.png": (1, 1), "casia2/Tp/tampered.png": (2, 3)}
+    assert deep["predictions"].keys() == expected_shapes.keys()
+    for sample_id, shape in expected_shapes.items():
+        files = deep["predictions"][sample_id]
+        heatmap_path, mask_path = Path(files["heatmap"]), Path(files["mask"])
+        assert heatmap_path.parent == mask_path.parent == directory
+        heatmap = np.load(heatmap_path, allow_pickle=False)
+        assert heatmap.shape == shape
+        assert np.issubdtype(heatmap.dtype, np.floating)
+        np.testing.assert_allclose(heatmap, 1 / (1 + np.exp(-1)), rtol=1e-6)
+        with Image.open(mask_path) as mask:
+            assert mask.format == "PNG"
+            np.testing.assert_array_equal(np.asarray(mask), np.full(shape, 255, dtype=np.uint8))
+
+    assert aggregate_results.main(["--output-dir", str(out)]) == 0
+    reader = csv.DictReader(io.StringIO(capsys.readouterr().out))
+    assert reader.fieldnames[-1] == "variant"
+    rows = {row["analyzer"]: row for row in reader}
+    assert (rows["ai_deep"]["image_threshold"], rows["ai_deep"]["pixel_threshold"],
+            rows["ai_deep"]["variant"]) == ("0.6", "0.7", "rgb")
+    assert (rows["jpeg_struct"]["image_threshold"], rows["jpeg_struct"]["pixel_threshold"],
+            rows["jpeg_struct"]["variant"]) == ("0.8", "0.9", "")
+
+
+@pytest.mark.parametrize(("options", "error"), [
+    (["--analyzers", "jpeg_struct", "--ai-deep-checkpoint", "rgb.pt"],
+     "--ai-deep-checkpoint requires selecting ai_deep"),
+    (["--prediction-dir", "predictions"], "--prediction-dir requires --ai-deep-checkpoint"),
+])
+def test_checkpoint_options_require_matching_selection(staged, options, error, capsys):
+    argv, _ = staged
+    with pytest.raises(SystemExit) as caught:
+        run_benchmark.main([*argv, *options])
+    assert caught.value.code == 2
+    assert error in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("malformed", [False, True])
+def test_checkpoint_failure_does_not_write_outputs(staged, malformed, tmp_path, capsys):
+    torch = pytest.importorskip("torch")
+    argv, root = staged
+    checkpoint = tmp_path / "rgb.pt"
+    if malformed:
+        torch.save({"variant": "rgb"}, checkpoint)
+    output = tmp_path / "reports"
+    predictions = tmp_path / "predictions"
+    with pytest.raises(SystemExit) as caught:
+        run_benchmark.main([
+            *argv, "--data-root", str(root), "--output-dir", str(output),
+            "--analyzers", "ai_deep", "--ai-deep-checkpoint", str(checkpoint),
+            "--ai-deep-device", "cpu", "--prediction-dir", str(predictions),
+        ])
+    assert caught.value.code == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert f"--ai-deep-checkpoint {checkpoint}:" in captured.err
+    assert not output.exists()
+    assert not predictions.exists()
+
+
 def test_env_paths_and_reserved_attack(staged, tmp_path, monkeypatch, capsys):
     argv, root = staged
     out = tmp_path / "env-out"

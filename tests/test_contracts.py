@@ -30,7 +30,7 @@ IMPLEMENTED = {"jpeg_struct", "copymove_noise"}  # remove a name from the stub c
 
 
 @pytest.mark.parametrize("name", [n for n in list_analyzers() if n not in IMPLEMENTED])
-def test_stub_returns_explicit_abstention(name: str, image: LoadedImage) -> None:
+def test_unconfigured_analyzer_returns_explicit_abstention(name: str, image: LoadedImage) -> None:
     analyzer = create_analyzer(name)
     assert isinstance(analyzer, BaseForensicAnalyzer)
     result = analyzer.analyze(image)
@@ -38,7 +38,8 @@ def test_stub_returns_explicit_abstention(name: str, image: LoadedImage) -> None
     assert result.analyzer == name
     assert result.score is None  # Zero would be evidence of authenticity.
     assert result.heatmap is None
-    assert result.details["status"] == "not_implemented"
+    expected = "checkpoint_required" if name == "ai_deep" else "not_implemented"
+    assert result.details["status"] == expected
 
 
 @pytest.mark.parametrize("name", sorted(IMPLEMENTED))
