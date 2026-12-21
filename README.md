@@ -4,7 +4,7 @@
 
 Aletheia is a research workbench for detecting and localizing three forms of image manipulation: splicing, copy–move and AI inpainting. It brings JPEG structure, sensor noise and learned image features into a common evaluation pipeline while preserving the original encoded image as evidence.
 
-**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The [JPEG analyzer](docs/jpeg_struct.md) implements ELA, JPEG Ghost and double quantization. The [copy–move analyzer](docs/copymove_noise.md) detects duplicated regions. The [AI-deep analyzer](docs/ai_deep.md) uses a trained checkpoint for inference and benchmarking. Fusion still abstains. A missing score means *no verdict*, not an authentic image.
+**Project status:** The dataset loaders, benchmark CLI and Streamlit workbench are operational. The [JPEG analyzer](docs/jpeg_struct.md) implements ELA, JPEG Ghost and double quantization. The [copy–move analyzer](docs/copymove_noise.md) detects duplicated regions. The [AI-deep analyzer](docs/ai_deep.md) uses a trained checkpoint for inference and benchmarking. Image-level fusion (`--fusion`) averages the available analyzer scores for each image; it abstains only when all selected analyzers do. A missing score means *no verdict*, not an authentic image.
 
 ## Quick start
 
@@ -24,11 +24,11 @@ python -m streamlit run app/streamlit_app.py --server.address localhost
 To try the benchmark, first [stage the validation IDs](data/README.md#frozen-benchmark-splits), then run:
 
 ```sh
-aletheia-benchmark --dataset casia2 --data-root data/raw/validation --analyzers jpeg_struct --attack none --output-dir outputs/validation
+aletheia-benchmark --dataset casia2 --data-root data/raw/validation --analyzers jpeg_struct copymove_noise --fusion --sample-scores --attack none --output-dir outputs/validation
 aletheia-aggregate --output-dir outputs/validation
 ```
 
-The benchmark writes JSON reports to `outputs/`; the aggregation command prints a CSV summary. Without a checkpoint, `ai_deep` reports abstentions.
+The benchmark writes a JSON report; the aggregation command prints a CSV summary. `--sample-scores` saves scores and labels by sample ID for auditing, not image bytes. `analyzers.fusion.contributors_histogram` counts how many input modules scored each image. Fusion reports no pixel metrics. To include AI-deep, select `ai_deep` and pass `--ai-deep-checkpoint`; without weights it abstains. The default fusion threshold of `0.5` is not a validation-selected threshold.
 
 ## AI-deep pipeline
 

@@ -77,13 +77,16 @@ def test_unknown_profile_is_distinct_from_unimplemented(image: LoadedImage) -> N
         apply_profile("no_such_profile", image)
 
 
-@pytest.mark.parametrize("score", [None, 0.0, 1.0])
-def test_fusion_never_passes_input_off_as_combined_evidence(score: float | None) -> None:
-    individual = ForensicResult(analyzer="jpeg_struct", score=score)
-    result = fuse({individual.analyzer: individual})
-    assert result.analyzer == "fusion"
-    assert result.score is None and result.heatmap is None
-    assert result.details["status"] == "not_implemented"
+@pytest.mark.parametrize(("scores", "expected", "count"), [
+    ([], None, 0), ([None, None], None, 0), ([None, 0.0], 0.0, 1),
+    ([0.8, None, 0.4], 0.6, 2), ([0.0, 0.5, 1.0], 0.5, 3),
+])
+def test_fusion_averages_only_available_scores(scores, expected, count) -> None:
+    results = {str(i): ForensicResult(analyzer=str(i), score=s) for i, s in enumerate(scores)}
+    result = fuse(results)
+    assert result.analyzer == "fusion" and result.heatmap is None
+    assert result.score == (None if expected is None else pytest.approx(expected))
+    assert result.details["contributors"] == count
 
 
 def test_report_stub_does_not_clobber_existing_output(tmp_path: Path) -> None:

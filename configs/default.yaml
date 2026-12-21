@@ -5,4 +5,4 @@ runtime:
 thresholds:
   image: 0.5
   pixel: 0.5
-  fusion: 0.5  # Reserved for Member 4's fusion decision rule.
+  fusion: 0.5  # Image-level decision threshold; not a learned weight or validation lock.

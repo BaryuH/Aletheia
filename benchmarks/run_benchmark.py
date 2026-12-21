@@ -24,6 +24,7 @@ from aletheia.core.io import load_image, load_mask
 from aletheia.core.metrics import image_metrics, pixel_metrics
 from aletheia.core.schema import BenchmarkMetrics
 from aletheia.datasets import create_dataset
+from aletheia.fusion import mean_score
 
 REPORT_FORMAT = "aletheia.benchmark.v1"
 
@@ -68,6 +69,13 @@ class _Accumulator:
     sums: dict[str, float] = field(default_factory=dict)
     counts: dict[str, int] = field(default_factory=dict)
 
+    def add_score(self, label: int | None, score: float | None) -> None:
+        if score is not None:
+            self.scored += 1
+            if label is not None:
+                self.labels.append(label)
+                self.scores.append(score)
+
     def add_pixel_metrics(self, values: dict[str, float | None]) -> None:
         self.pixel_evaluated += 1
         for key, value in values.items():
@@ -91,11 +99,13 @@ class _Accumulator:
 
 def evaluate(dataset: BaseDataset, analyzers: Sequence[BaseForensicAnalyzer], *,
              attack: str, image_threshold: float, pixel_threshold: float,
-             checkpoint: _CheckpointRun | None = None) -> dict:
+             checkpoint: _CheckpointRun | None = None, fusion: bool = False,
+             fusion_threshold: float | None = None, sample_scores: bool = False) -> dict:
     """Pool labeled scores; macro-average defined pixel metrics over annotated images.
 
     Missing scores, heatmaps, labels or masks are never replaced with zeros. Image
     and localization coverage are independent. Each analyzer sees the same image.
+    Fusion uses only the selected analyzers' raw scores from that image.
     """
     runs = []
     for analyzer in analyzers:
@@ -103,6 +113,11 @@ def evaluate(dataset: BaseDataset, analyzers: Sequence[BaseForensicAnalyzer], *,
         stats = (_Accumulator(loaded.analyzer.image_threshold, loaded.analyzer.pixel_threshold)
                  if loaded is not None else _Accumulator(image_threshold, pixel_threshold))
         runs.append((analyzer, stats, loaded))
+    if fusion_threshold is None:
+        fusion_threshold = image_threshold
+    fused = _Accumulator(fusion_threshold, pixel_threshold) if fusion else None
+    histogram = [0] * (len(runs) + 1) if fusion else []
+    records = [] if sample_scores else None
     sample_count = labeled = annotated = 0
     for sample in dataset:
         sample_count += 1
@@ -111,13 +126,12 @@ def evaluate(dataset: BaseDataset, analyzers: Sequence[BaseForensicAnalyzer], *,
         image = apply_profile(attack, load_image(sample.path))
         shape = image.rgb.shape[:2]
         mask = None
+        scores = {} if fusion or sample_scores else None
         for analyzer, stats, loaded in runs:
             result = analyzer.analyze(image)
-            if result.score is not None:
-                stats.scored += 1
-                if sample.label is not None:
-                    stats.labels.append(sample.label)
-                    stats.scores.append(result.score)
+            stats.add_score(sample.label, result.score)
+            if scores is not None:
+                scores[analyzer.name] = float(result.score) if result.score is not None else None
             if result.heatmap is not None:
                 if result.heatmap.shape != shape:
                     raise ValueError(f"{analyzer.name}: heatmap for {sample.sample_id} must have shape {shape}")
@@ -128,6 +142,15 @@ def evaluate(dataset: BaseDataset, analyzers: Sequence[BaseForensicAnalyzer], *,
                     if mask is None:
                         mask = load_mask(sample.mask_path, shape)
                     stats.add_pixel_metrics(pixel_metrics(mask, result.heatmap, threshold=stats.pixel_threshold))
+            del result  # Release this analyzer's heatmap before running the next.
+        if scores is not None:
+            if fused is not None:
+                score, contributors = mean_score(scores.values())
+                fused.add_score(sample.label, score)
+                histogram[contributors] += 1
+                scores["fusion"] = score
+            if records is not None:
+                records.append({"sample_id": sample.sample_id, "label": sample.label, "scores": scores})
     if not sample_count:
         raise ValueError("dataset contains no samples")
     results = {}
@@ -136,10 +159,19 @@ def evaluate(dataset: BaseDataset, analyzers: Sequence[BaseForensicAnalyzer], *,
         if loaded is not None:
             result.update(loaded.metadata())
         results[analyzer.name] = result
-    return {"samples": sample_count, "labeled": labeled, "annotated": annotated, "analyzers": results}
+    if fused is not None:
+        results["fusion"] = {
+            **fused.result(sample_count),
+            "thresholds": {"image": fused.image_threshold, "pixel": None},
+            "contributors_histogram": {str(n): count for n, count in enumerate(histogram)},
+        }
+    summary = {"samples": sample_count, "labeled": labeled, "annotated": annotated, "analyzers": results}
+    if records is not None:
+        summary["sample_scores"] = records
+    return summary
 
 
-def _settings(path: Path) -> tuple[Path, Path, float, float]:
+def _read_settings(path: Path) -> tuple[Path, Path, float, float, float]:
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError(f"{path}: expected a mapping")
@@ -149,11 +181,18 @@ def _settings(path: Path) -> tuple[Path, Path, float, float]:
     for key in ("data_root", "output_dir"):
         if not isinstance(runtime.get(key), str) or not runtime[key].strip():
             raise ValueError(f"{path}: runtime.{key} must be a nonempty path")
-    for key in ("image", "pixel"):
+    thresholds.setdefault("fusion", thresholds.get("image"))
+    for key in ("image", "pixel", "fusion"):
         value = thresholds.get(key)
         if type(value) not in (int, float) or not 0 <= value <= 1:
             raise ValueError(f"{path}: thresholds.{key} must be a number in [0, 1]")
-    return Path(runtime["data_root"]), Path(runtime["output_dir"]), thresholds["image"], thresholds["pixel"]
+    return (Path(runtime["data_root"]), Path(runtime["output_dir"]), thresholds["image"], thresholds["pixel"],
+            thresholds["fusion"])
+
+
+def _settings(path: Path) -> tuple[Path, Path, float, float]:
+    """Paths and module thresholds used by existing experiment and CSV callers."""
+    return _read_settings(path)[:4]
 
 
 def _save(report: dict, directory: Path) -> Path:
@@ -176,6 +215,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dataset", choices=("casia2", "columbia", "comofod", "autosplice", "cocoglide"), required=True)
     names = list_analyzers()
     parser.add_argument("--analyzers", nargs="+", choices=names, default=names, help="default: all registered analyzers")
+    parser.add_argument("--fusion", action="store_true", help="also evaluate the per-image mean of available raw scores")
+    parser.add_argument("--sample-scores", action="store_true", help="include sample IDs, labels and raw scores in the report")
     parser.add_argument("--attack", choices=list_profiles(), default="none")
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
     parser.add_argument("--dataset-config", type=Path, default=Path("configs/datasets.yaml"))
@@ -194,7 +235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.prediction_dir is not None and args.ai_deep_checkpoint is None:
         parser.error("--prediction-dir requires --ai-deep-checkpoint")
     try:
-        data_root, output_dir, image_threshold, pixel_threshold = _settings(args.config)
+        data_root, output_dir, image_threshold, pixel_threshold, fusion_threshold = _read_settings(args.config)
         data_root = args.data_root or Path(os.environ.get("ALETHEIA_DATA_ROOT") or data_root)
         output_dir = args.output_dir or Path(os.environ.get("ALETHEIA_OUTPUT_DIR") or output_dir)
         dataset = create_dataset(args.dataset, args.dataset_config, data_root=data_root)
@@ -213,14 +254,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         analyzers = [checkpoint.analyzer if checkpoint is not None and name == AIDeepAnalyzer.name
                      else create_analyzer(name) for name in args.analyzers]
         summary = evaluate(dataset, analyzers, attack=args.attack, image_threshold=image_threshold,
-                           pixel_threshold=pixel_threshold, checkpoint=checkpoint)
+                           pixel_threshold=pixel_threshold, checkpoint=checkpoint, fusion=args.fusion,
+                           fusion_threshold=fusion_threshold, sample_scores=args.sample_scores)
+        thresholds = {"image": image_threshold, "pixel": pixel_threshold}
+        if args.fusion:
+            thresholds["fusion"] = fusion_threshold
         path = _save({
             "format": REPORT_FORMAT, "run_id": run_id,
             "created_utc": datetime.now(timezone.utc).isoformat(),
             "dataset": args.dataset, "attack": args.attack,
             "config": str(args.config.resolve()), "dataset_config": str(args.dataset_config.resolve()),
             "data_root": str(data_root.resolve()),
-            "thresholds": {"image": image_threshold, "pixel": pixel_threshold},
+            "thresholds": thresholds,
             "pixel_aggregation": "macro_per_image", **summary,
         }, output_dir)
     except (OSError, ValueError, NotImplementedError, yaml.YAMLError) as exc:

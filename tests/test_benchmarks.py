@@ -49,6 +49,7 @@ def test_cli_selection_abstentions_and_csv(staged, tmp_path, monkeypatch, capsys
     assert report["attack"] == "none"
     assert report["thresholds"] == {"image": 0.8, "pixel": 0.9}
     assert set(report["analyzers"]) == {"jpeg_struct", "ai_deep"}
+    assert "sample_scores" not in report
     for entry in report["analyzers"].values():
         assert entry["abstained"] == 2
         assert entry["image_evaluated"] == entry["pixel_evaluated"] == 0
@@ -58,6 +59,68 @@ def test_cli_selection_abstentions_and_csv(staged, tmp_path, monkeypatch, capsys
     rows = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
     assert sorted(row["analyzer"] for row in rows) == ["ai_deep", "jpeg_struct"]
     assert all(row["image_f1"] == "" and row["abstained"] == "2" and row["dataset"] == "casia2" for row in rows)
+
+
+def test_cli_fusion_reuses_same_image_scores_and_reports_coverage(staged, tmp_path, monkeypatch, capsys):
+    argv, _ = staged
+    config_path = tmp_path / "runtime.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["thresholds"]["fusion"] = 0.5
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    # Independent experiment callers still unpack these four fields.
+    assert run_benchmark._settings(config_path) == (tmp_path / "unused-raw", tmp_path / "unused-out", 0.8, 0.9)
+
+    mask = _image(tmp_path / "mask.png", [[255]])
+    samples = [ImageSample(sample_id=name, label=label, path=_image(tmp_path / f"{name}.png", [[index]]),
+                           mask_path=mask if index == 0 else None)
+               for index, (name, label) in enumerate([("all", 1), ("partial", 0), ("none", 1), ("unknown", None)])]
+    raw = {"ai_deep": [0.0, 0.0, None, None], "jpeg_struct": [1.0, None, None, 0.25]}
+    calls = {name: [] for name in raw}
+
+    class Analyzer(BaseForensicAnalyzer):
+        def __init__(self, name):
+            self.name = name
+
+        def analyze(self, image):
+            index = int(image.rgb[0, 0, 0])
+            calls[self.name].append(index)
+            return ForensicResult(analyzer=self.name, score=raw[self.name][index],
+                                  heatmap=np.ones((1, 1), dtype=np.float32))
+
+    monkeypatch.setattr(run_benchmark, "create_dataset", lambda *args, **kwargs: samples)
+    monkeypatch.setattr(run_benchmark, "create_analyzer", Analyzer)
+    assert run_benchmark.main([*argv, "--output-dir", str(tmp_path / "reports"),
+                               "--analyzers", *raw, "--fusion", "--sample-scores"]) == 0
+    report = json.loads(Path(capsys.readouterr().out.strip()).read_text(encoding="utf-8"))
+    assert calls == {name: [0, 1, 2, 3] for name in raw}
+    assert (report["samples"], report["labeled"], report["annotated"]) == (4, 3, 1)
+    assert report["thresholds"] == {"image": 0.8, "pixel": 0.9, "fusion": 0.5}
+    fusion = report["analyzers"]["fusion"]
+    assert fusion["thresholds"] == {"image": 0.5, "pixel": None}
+    assert fusion["contributors_histogram"] == {"0": 1, "1": 2, "2": 1}
+    assert (fusion["scored"], fusion["abstained"], fusion["image_evaluated"]) == (3, 1, 2)
+    assert fusion["pixel_evaluated"] == fusion["heatmaps"] == 0
+    assert fusion["metrics"] == {"image_auc": 1, "image_accuracy": 1, "image_f1": 1,
+                                 "pixel_iou": None, "pixel_f1": None, "pixel_mcc": None}
+    assert all(report["analyzers"][name]["pixel_evaluated"] == 1 for name in raw)
+    assert report["sample_scores"] == [
+        {"sample_id": sample.sample_id, "label": sample.label,
+         "scores": {**{name: values[i] for name, values in raw.items()}, "fusion": score}}
+        for i, (sample, score) in enumerate(zip(samples, [0.5, 0.0, None, 0.25]))
+    ]
+
+
+@pytest.mark.parametrize("value", [None, False, "0.5", -0.1, 1.1, float("nan")])
+def test_cli_rejects_invalid_explicit_fusion_threshold(staged, tmp_path, value, capsys):
+    argv, _ = staged
+    config_path = tmp_path / "runtime.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["thresholds"]["fusion"] = value
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    with pytest.raises(SystemExit) as caught:
+        run_benchmark.main([*argv, "--fusion"])
+    assert caught.value.code == 1
+    assert "thresholds.fusion" in capsys.readouterr().err
 
 
 @pytest.fixture
@@ -122,12 +185,15 @@ def test_checkpoint_metrics_csv_and_predictions(staged, rgb_checkpoint, tmp_path
     assert run_benchmark.main([
         *argv, "--data-root", str(root), "--output-dir", str(out),
         "--analyzers", "jpeg_struct", "ai_deep", "--ai-deep-checkpoint", str(rgb_checkpoint),
-        "--ai-deep-device", "cpu", "--prediction-dir", str(prediction_root),
+        "--ai-deep-device", "cpu", "--prediction-dir", str(prediction_root), "--fusion",
     ]) == 0
     path = Path(capsys.readouterr().out.strip())
     assert path.parent == out
     report = json.loads(path.read_text(encoding="utf-8"))
-    assert report["thresholds"] == {"image": 0.8, "pixel": 0.9}
+    assert report["thresholds"] == {"image": 0.8, "pixel": 0.9, "fusion": 0.8}
+    fused = report["analyzers"]["fusion"]
+    assert fused["contributors_histogram"] == {"0": 0, "1": 2, "2": 0}
+    assert fused["metrics"]["image_f1"] == 0
     deep = report["analyzers"]["ai_deep"]
     assert deep["checkpoint"] == str(rgb_checkpoint.resolve())
     assert deep["variant"] == "rgb"
@@ -158,6 +224,7 @@ def test_checkpoint_metrics_csv_and_predictions(staged, rgb_checkpoint, tmp_path
     reader = csv.DictReader(io.StringIO(capsys.readouterr().out))
     assert reader.fieldnames[-1] == "variant"
     rows = {row["analyzer"]: row for row in reader}
+    assert (rows["fusion"]["image_threshold"], rows["fusion"]["pixel_threshold"]) == ("0.8", "")
     assert (rows["ai_deep"]["image_threshold"], rows["ai_deep"]["pixel_threshold"],
             rows["ai_deep"]["variant"]) == ("0.6", "0.7", "rgb")
     assert (rows["jpeg_struct"]["image_threshold"], rows["jpeg_struct"]["pixel_threshold"],
