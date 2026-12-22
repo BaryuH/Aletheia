@@ -1,0 +1,107 @@
+<svg font-family="Arial, sans-serif" aria-labelledby="title desc" xmlns="http://www.w3.org/2000/svg" width="940" height="504" viewBox="0 0 940 504" role="img">
+  <title id="title">AUC và F1 trên ảnh chưa biến đổi</title>
+  <desc id="desc">Mỗi hàng là một phương pháp, mỗi tập dữ liệu có hai cột AUC và F1.</desc>
+  <rect x="0" y="0" width="940" height="504" fill="#ffffff" />
+  <text x="24" y="44" font-size="32" font-weight="700" text-anchor="start" fill="#172c3a">AUC và F1 trên ảnh chưa biến đổi</text>
+  <text x="24" y="78" font-size="20" font-weight="400" text-anchor="start" fill="#172c3a">Thang AUC và F1: 0–1. Giá trị càng cao càng tốt; F1 dùng ngưỡng đã chốt.</text>
+  <text x="24" y="127" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Phương pháp</text>
+  <text x="300.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">CASIA2</text>
+  <text x="256" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">AUC</text>
+  <text x="344" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">F1</text>
+  <text x="476.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">AutoSplice</text>
+  <text x="432" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">AUC</text>
+  <text x="520" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">F1</text>
+  <text x="652.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">CoMoFoD</text>
+  <text x="608" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">AUC</text>
+  <text x="696" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">F1</text>
+  <text x="828.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">COCOGlide</text>
+  <text x="784" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">AUC</text>
+  <text x="872" y="156" font-size="17" font-weight="400" text-anchor="middle" fill="#172c3a">F1</text>
+  <text x="24" y="202" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Cấu trúc JPEG</text>
+  <rect x="212" y="171" width="85" height="48" fill="#e6f0f5" />
+  <text x="254.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="jpeg_struct" data-metric="auc">0.350</text>
+  <rect x="300" y="171" width="85" height="48" fill="#edf4ec" />
+  <text x="342.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="jpeg_struct" data-metric="f1">0.357</text>
+  <rect x="388" y="171" width="85" height="48" fill="#e6f0f5" />
+  <text x="430.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="jpeg_struct" data-metric="auc">0.485</text>
+  <rect x="476" y="171" width="85" height="48" fill="#edf4ec" />
+  <text x="518.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="jpeg_struct" data-metric="f1">0.757</text>
+  <rect x="564" y="171" width="85" height="48" fill="#e7e8eb" />
+  <text x="606.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="jpeg_struct" data-metric="auc">—</text>
+  <rect x="652" y="171" width="85" height="48" fill="#e7e8eb" />
+  <text x="694.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="jpeg_struct" data-metric="f1">—</text>
+  <rect x="740" y="171" width="85" height="48" fill="#e7e8eb" />
+  <text x="782.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="jpeg_struct" data-metric="auc">—</text>
+  <rect x="828" y="171" width="85" height="48" fill="#e7e8eb" />
+  <text x="870.5" y="202" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="jpeg_struct" data-metric="f1">—</text>
+  <text x="24" y="253" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Sao chép / nhiễu</text>
+  <rect x="212" y="222" width="85" height="48" fill="#e6f0f5" />
+  <text x="254.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="copymove_noise" data-metric="auc">0.593</text>
+  <rect x="300" y="222" width="85" height="48" fill="#edf4ec" />
+  <text x="342.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="copymove_noise" data-metric="f1">0.334</text>
+  <rect x="388" y="222" width="85" height="48" fill="#e6f0f5" />
+  <text x="430.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="copymove_noise" data-metric="auc">0.549</text>
+  <rect x="476" y="222" width="85" height="48" fill="#edf4ec" />
+  <text x="518.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="copymove_noise" data-metric="f1">0.758</text>
+  <rect x="564" y="222" width="85" height="48" fill="#e6f0f5" />
+  <text x="606.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="copymove_noise" data-metric="auc">0.684</text>
+  <rect x="652" y="222" width="85" height="48" fill="#edf4ec" />
+  <text x="694.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="copymove_noise" data-metric="f1">0.762</text>
+  <rect x="740" y="222" width="85" height="48" fill="#e6f0f5" />
+  <text x="782.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="copymove_noise" data-metric="auc">0.516</text>
+  <rect x="828" y="222" width="85" height="48" fill="#edf4ec" />
+  <text x="870.5" y="253" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="copymove_noise" data-metric="f1">0.667</text>
+  <text x="24" y="304" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">AI chuyên sâu</text>
+  <rect x="212" y="273" width="85" height="48" fill="#e6f0f5" />
+  <text x="254.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="ai_deep" data-metric="auc">0.616</text>
+  <rect x="300" y="273" width="85" height="48" fill="#edf4ec" />
+  <text x="342.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="ai_deep" data-metric="f1">0.368</text>
+  <rect x="388" y="273" width="85" height="48" fill="#e6f0f5" />
+  <text x="430.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="ai_deep" data-metric="auc">0.860</text>
+  <rect x="476" y="273" width="85" height="48" fill="#edf4ec" />
+  <text x="518.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="ai_deep" data-metric="f1">0.800</text>
+  <rect x="564" y="273" width="85" height="48" fill="#e6f0f5" />
+  <text x="606.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="ai_deep" data-metric="auc">0.493</text>
+  <rect x="652" y="273" width="85" height="48" fill="#edf4ec" />
+  <text x="694.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="ai_deep" data-metric="f1">0.568</text>
+  <rect x="740" y="273" width="85" height="48" fill="#e6f0f5" />
+  <text x="782.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="ai_deep" data-metric="auc">0.586</text>
+  <rect x="828" y="273" width="85" height="48" fill="#edf4ec" />
+  <text x="870.5" y="304" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="ai_deep" data-metric="f1">0.550</text>
+  <text x="24" y="355" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Fusion không AI</text>
+  <rect x="212" y="324" width="85" height="48" fill="#e6f0f5" />
+  <text x="254.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="without_ai" data-metric="auc">0.532</text>
+  <rect x="300" y="324" width="85" height="48" fill="#edf4ec" />
+  <text x="342.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="without_ai" data-metric="f1">0.329</text>
+  <rect x="388" y="324" width="85" height="48" fill="#e6f0f5" />
+  <text x="430.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="without_ai" data-metric="auc">0.542</text>
+  <rect x="476" y="324" width="85" height="48" fill="#edf4ec" />
+  <text x="518.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="without_ai" data-metric="f1">0.758</text>
+  <rect x="564" y="324" width="85" height="48" fill="#e6f0f5" />
+  <text x="606.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="without_ai" data-metric="auc">0.684</text>
+  <rect x="652" y="324" width="85" height="48" fill="#edf4ec" />
+  <text x="694.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="without_ai" data-metric="f1">0.762</text>
+  <rect x="740" y="324" width="85" height="48" fill="#e6f0f5" />
+  <text x="782.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="without_ai" data-metric="auc">0.516</text>
+  <rect x="828" y="324" width="85" height="48" fill="#edf4ec" />
+  <text x="870.5" y="355" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="without_ai" data-metric="f1">0.514</text>
+  <text x="24" y="406" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Fusion có AI</text>
+  <rect x="212" y="375" width="85" height="48" fill="#e6f0f5" />
+  <text x="254.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="with_ai" data-metric="auc">0.594</text>
+  <rect x="300" y="375" width="85" height="48" fill="#edf4ec" />
+  <text x="342.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="with_ai" data-metric="f1">0.330</text>
+  <rect x="388" y="375" width="85" height="48" fill="#e6f0f5" />
+  <text x="430.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="with_ai" data-metric="auc">0.659</text>
+  <rect x="476" y="375" width="85" height="48" fill="#edf4ec" />
+  <text x="518.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="with_ai" data-metric="f1">0.785</text>
+  <rect x="564" y="375" width="85" height="48" fill="#e6f0f5" />
+  <text x="606.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="with_ai" data-metric="auc">0.709</text>
+  <rect x="652" y="375" width="85" height="48" fill="#edf4ec" />
+  <text x="694.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="with_ai" data-metric="f1">0.741</text>
+  <rect x="740" y="375" width="85" height="48" fill="#e6f0f5" />
+  <text x="782.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="with_ai" data-metric="auc">0.539</text>
+  <rect x="828" y="375" width="85" height="48" fill="#edf4ec" />
+  <text x="870.5" y="406" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="with_ai" data-metric="f1">0.544</text>
+  <text x="24" y="459" font-size="18" font-weight="400" text-anchor="start" fill="#172c3a">—  Không có điểm: phương pháp cấu trúc JPEG không chấm được ảnh nào trên hai tập này.</text>
+  <text x="24" y="488" font-size="16" font-weight="400" text-anchor="start" fill="#172c3a">Nguồn: baseline.csv · profile = none · Làm tròn 3 chữ số thập phân.</text>
+</svg>

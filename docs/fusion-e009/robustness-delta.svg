@@ -1,0 +1,68 @@
+<svg font-family="Arial, sans-serif" aria-labelledby="title desc" xmlns="http://www.w3.org/2000/svg" width="940" height="530" viewBox="0 0 940 530" role="img">
+  <title id="title">Fusion có AI: thay đổi AUC sau biến đổi</title>
+  <desc id="desc">Các hàng là biến đổi, các cột là tập dữ liệu.</desc>
+  <rect x="0" y="0" width="940" height="530" fill="#ffffff" />
+  <text x="24" y="44" font-size="32" font-weight="700" text-anchor="start" fill="#172c3a">Fusion có AI: thay đổi AUC sau biến đổi</text>
+  <text x="24" y="78" font-size="20" font-weight="400" text-anchor="start" fill="#172c3a">ΔAUC = AUC sau biến đổi − AUC gốc, trên cùng các ảnh có điểm ở cả hai lần.</text>
+  <text x="24" y="127" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Biến đổi</text>
+  <text x="300.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">CASIA2</text>
+  <text x="476.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">AutoSplice</text>
+  <text x="652.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">CoMoFoD</text>
+  <text x="828.0" y="127" font-size="20" font-weight="700" text-anchor="middle" fill="#172c3a">COCOGlide</text>
+  <text x="24" y="178" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Nén lại JPEG</text>
+  <rect x="212" y="147" width="173" height="48" fill="#ccece3" />
+  <text x="298.5" y="178" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="jpeg_recompress" data-metric="paired_delta_auc">+0.042</text>
+  <rect x="388" y="147" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="178" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="jpeg_recompress" data-metric="paired_delta_auc">-0.003</text>
+  <rect x="564" y="147" width="173" height="48" fill="#f9d9c8" />
+  <text x="650.5" y="178" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="jpeg_recompress" data-metric="paired_delta_auc">-0.022</text>
+  <rect x="740" y="147" width="173" height="48" fill="#ccece3" />
+  <text x="826.5" y="178" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="jpeg_recompress" data-metric="paired_delta_auc">+0.005</text>
+  <text x="24" y="229" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Đổi kích thước</text>
+  <rect x="212" y="198" width="173" height="48" fill="#f9d9c8" />
+  <text x="298.5" y="229" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="social_resize" data-metric="paired_delta_auc">-0.005</text>
+  <rect x="388" y="198" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="229" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="social_resize" data-metric="paired_delta_auc">-0.108</text>
+  <rect x="564" y="198" width="173" height="48" fill="#f9d9c8" />
+  <text x="650.5" y="229" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="social_resize" data-metric="paired_delta_auc">-0.002</text>
+  <rect x="740" y="198" width="173" height="48" fill="#f9d9c8" />
+  <text x="826.5" y="229" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="social_resize" data-metric="paired_delta_auc">-0.035</text>
+  <text x="24" y="280" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Chụp lại màn hình</text>
+  <rect x="212" y="249" width="173" height="48" fill="#f9d9c8" />
+  <text x="298.5" y="280" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="screen_recapture" data-metric="paired_delta_auc">-0.002</text>
+  <rect x="388" y="249" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="280" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="screen_recapture" data-metric="paired_delta_auc">-0.066</text>
+  <rect x="564" y="249" width="173" height="48" fill="#f9d9c8" />
+  <text x="650.5" y="280" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="screen_recapture" data-metric="paired_delta_auc">-0.002</text>
+  <rect x="740" y="249" width="173" height="48" fill="#f9d9c8" />
+  <text x="826.5" y="280" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="screen_recapture" data-metric="paired_delta_auc">-0.021</text>
+  <text x="24" y="331" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Nhiễu Gaussian</text>
+  <rect x="212" y="300" width="173" height="48" fill="#ccece3" />
+  <text x="298.5" y="331" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="gaussian_noise" data-metric="paired_delta_auc">+0.025</text>
+  <rect x="388" y="300" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="331" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="gaussian_noise" data-metric="paired_delta_auc">-0.033</text>
+  <rect x="564" y="300" width="173" height="48" fill="#ccece3" />
+  <text x="650.5" y="331" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="gaussian_noise" data-metric="paired_delta_auc">+0.006</text>
+  <rect x="740" y="300" width="173" height="48" fill="#ccece3" />
+  <text x="826.5" y="331" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="gaussian_noise" data-metric="paired_delta_auc">+0.003</text>
+  <text x="24" y="382" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Làm mờ</text>
+  <rect x="212" y="351" width="173" height="48" fill="#ccece3" />
+  <text x="298.5" y="382" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="blur" data-metric="paired_delta_auc">+0.011</text>
+  <rect x="388" y="351" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="382" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="blur" data-metric="paired_delta_auc">-0.107</text>
+  <rect x="564" y="351" width="173" height="48" fill="#f9d9c8" />
+  <text x="650.5" y="382" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="blur" data-metric="paired_delta_auc">-0.059</text>
+  <rect x="740" y="351" width="173" height="48" fill="#f9d9c8" />
+  <text x="826.5" y="382" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="blur" data-metric="paired_delta_auc">-0.036</text>
+  <text x="24" y="433" font-size="19" font-weight="700" text-anchor="start" fill="#172c3a">Biến đổi màu</text>
+  <rect x="212" y="402" width="173" height="48" fill="#ccece3" />
+  <text x="298.5" y="433" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="casia2" data-key="color_jitter" data-metric="paired_delta_auc">+0.030</text>
+  <rect x="388" y="402" width="173" height="48" fill="#f9d9c8" />
+  <text x="474.5" y="433" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="autosplice" data-key="color_jitter" data-metric="paired_delta_auc">-0.013</text>
+  <rect x="564" y="402" width="173" height="48" fill="#f9d9c8" />
+  <text x="650.5" y="433" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="comofod" data-key="color_jitter" data-metric="paired_delta_auc">-0.009</text>
+  <rect x="740" y="402" width="173" height="48" fill="#f9d9c8" />
+  <text x="826.5" y="433" font-size="21" font-weight="700" text-anchor="middle" fill="#172c3a" data-dataset="cocoglide" data-key="color_jitter" data-metric="paired_delta_auc">-0.005</text>
+  <text x="24" y="485" font-size="18" font-weight="400" text-anchor="start" fill="#172c3a">Thang ΔAUC: −1 đến +1.   Cam (−): giảm.   Xanh (+): tăng.   0: không đổi.</text>
+  <text x="24" y="514" font-size="16" font-weight="400" text-anchor="start" fill="#172c3a">Nguồn: robustness.csv · with_ai · paired_delta_auc · Làm tròn 3 chữ số thập phân.</text>
+</svg>

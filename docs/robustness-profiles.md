@@ -24,7 +24,7 @@ Only `none` preserves the original container evidence. In particular, JPEG-to-JP
 
 ## Four-corpus paired test
 
-Completed epoch-9 experiment: [analysis in Vietnamese](fusion-e009/ANALYSIS.md), [baseline metrics](fusion-e009/baseline.csv) and [robustness metrics](fusion-e009/robustness.csv). All 9,821 frozen image IDs were evaluated in all seven conditions. Dataset counts are not additive across conditions.
+Completed epoch-9 experiment: [report in Vietnamese with figures and error cases](fusion-e009/RESULTS.md), [baseline metrics](fusion-e009/baseline.csv) and [robustness metrics](fusion-e009/robustness.csv). All 9,821 frozen image IDs were evaluated in all seven conditions. Dataset counts are not additive across conditions.
 
 Run `python -m benchmarks.fusion_robustness --checkpoint <rgb-srm-256-e009.pt> --output-dir outputs/fusion-test-e009 --workers 6` in the project environment. Set `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1` and `OMP_NUM_THREADS=1` when using multiple CPU workers. This protocol takes publisher-file inventories under `outputs/{test,validation}-sources/`, original bytes under `data/raw/{test,validation}/` and CASIA/AutoSplice validation scores and locks under `outputs/fusion-validation-e009/`. It does not learn weights, train a checkpoint, or modify the originals.
 
