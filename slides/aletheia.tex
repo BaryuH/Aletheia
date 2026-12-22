@@ -1,0 +1,88 @@
+% Build from slides/: xelatex aletheia.tex (twice), or tectonic aletheia.tex
+% Presenter notes and timestamps: ../docs/fusion-e009/THUYET-TRINH.md
+\documentclass[aspectratio=169,11pt,xcolor=table]{beamer}
+\usepackage{fontspec}
+\setsansfont{lmsans10-regular.otf}[BoldFont=lmsans10-bold.otf,ItalicFont=lmsans10-oblique.otf,BoldItalicFont=lmsans10-boldoblique.otf]
+\usepackage{booktabs,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shadows}
+\usetheme{Madrid}
+\definecolor{inkblue}{RGB}{51,51,178}
+\definecolor{sea}{RGB}{0,103,108}
+\definecolor{ember}{RGB}{173,73,17}
+\definecolor{mist}{RGB}{233,233,242}
+\setbeamercolor{structure}{fg=inkblue}
+\setbeamercolor{frametitle}{fg=white,bg=inkblue}
+\setbeamercolor{block title}{fg=white,bg=inkblue!75!black}
+\setbeamercolor{block body}{fg=black,bg=mist}
+\setbeamercolor{title}{fg=white,bg=inkblue}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamersize{text margin left=6mm,text margin right=6mm}
+\newcommand{\takeaway}[1]{\par\medskip{\centering\color{sea}\bfseries #1\par}}
+\newcommand{\aside}[1]{{\scriptsize\color{black!65}#1}}
+\newcommand{\panel}[2]{\begin{block}{#1}\raggedright #2\end{block}}
+\tikzset{stage/.style={draw=sea!60,fill=sea!8,rounded corners=3pt,inner sep=6pt,align=center},flow/.style={-{Stealth[length=2.4mm]},semithick,sea}}
+\title[Aletheia]{Aletheia: Giám định ảnh số}
+\author[Nhóm Aletheia]{Gia Huy \quad Khánh Vi \quad Thành Huy \quad Hưng Hoàng}
+\institute[]{Aletheia}
+\date[Giám định ảnh số]{}
+\hypersetup{pdftitle={Aletheia — Giám định ảnh số},pdfauthor={Nhóm Aletheia}}
+% An original parking-lot diagram, reused at the reveal; no dataset imagery.
+\newcommand{\parkedcar}{%
+ \begin{scope}[shift={(2.8,.84)}]
+ \fill[rounded corners=2.6pt,red!75!black] (-.32,-.51) rectangle (.32,.51);
+ \fill[rounded corners=1pt,blue!18!white] (-.24,.12) rectangle (.24,.29);
+ \fill[blue!18!white] (-.23,-.30) rectangle (.23,-.19);
+ \end{scope}}
+\newcommand{\parking}[1]{\begin{tikzpicture}[x=.70cm,y=.70cm,baseline=(current bounding box.center)]
+ \fill[rounded corners=2pt,black!43] (0,0) rectangle (4.7,1.58);
+ \foreach \x in {.3,1.3,2.3,3.3,4.3}{\draw[white,line width=1.25pt] (\x,.22)--(\x,1.38);}
+ \draw[white,line width=1.25pt] (.3,.22)--(4.3,.22);
+ #1
+\end{tikzpicture}}
+\begin{document}
+
+\begin{frame}
+ \begin{center}
+ \begin{tikzpicture}
+ \node[fill=inkblue,text=white,rounded corners=2pt,drop shadow,
+       text width=.95\linewidth,align=center,inner ysep=8pt]
+       {{\large Aletheia: Giám định ảnh số}\\[2pt]{\small Chiếc xe đã biến mất hay chưa từng ở đó?}};
+ \end{tikzpicture}
+ \end{center}
+ \begin{center}
+ \begin{tabular}{cc}\parking{\parkedcar}&\parking{}\\[-2pt]\small A: có xe&\small B: không có xe\end{tabular}\\[3pt]
+ \aside{Tình huống minh họa, không thuộc dữ liệu benchmark.}\\[7pt]
+ Gia Huy \quad Khánh Vi \quad Thành Huy \quad Hưng Hoàng
+ \end{center}
+ \takeaway{Nếu chỉ nhận được ảnh B, ta còn kiểm tra được gì?}
+\end{frame}
+
+\begin{frame}{Cùng một bãi xe trống, ba cách tạo ra nó}
+ \begin{columns}[T,onlytextwidth]
+ \column{.318\textwidth}\panel{1. Ghép từ ảnh khác}{\centering\textcolor{sea}{Ảnh B $\longrightarrow$ ảnh A}\\[5pt]Lấy mặt đường từ một bức ảnh khác để che xe.\\[4pt]\aside{Splicing}}
+ \column{.318\textwidth}\panel{2. Chép trong ảnh}{\centering\textcolor{sea}{Vùng A $\longrightarrow$ vùng B}\\[5pt]Chép mảng đường bên cạnh rồi dán lên xe.\\[4pt]\aside{Copy–move}}
+ \column{.318\textwidth}\panel{3. Vẽ lại bằng AI}{\centering\textcolor{sea}{Vùng trống $\longrightarrow$ nền mới}\\[5pt]Mô hình sinh ra đoạn đường chưa từng có.\\[4pt]\aside{Inpainting}}
+ \end{columns}
+ \takeaway{Cùng kết quả nhìn thấy, nhưng không nhất thiết cùng dấu vết.}
+\end{frame}
+
+\begin{frame}{Giám định ảnh số là đọc dấu vết của quá trình tạo ảnh}
+ \begin{center}\begin{tikzpicture}[node distance=8mm]
+ \node[stage](a){Cảm biến ghi\\ánh sáng};\node[stage,right=of a](b){Phần mềm\\xử lý};\node[stage,right=of b](c){Tệp ảnh\\được lưu};\draw[flow](a)--(b);\draw[flow](b)--(c);
+ \end{tikzpicture}\end{center}
+ \panel{Image forensics}{Tìm dấu hiệu trong dữ liệu ảnh để đánh giá xem nội dung có thể đã bị chỉnh sửa hay không.}
+ \takeaway{Ảnh chưa sửa vẫn có thể đi kèm một chú thích sai.}
+\end{frame}
+
+\begin{frame}{Một điểm cho cả ảnh, một bản đồ cho từng vùng}
+ \begin{columns}[T,onlytextwidth]
+ \column{.48\textwidth}\panel{Phát hiện: nên xem ảnh nào trước?}{\centering\vspace{2pt}\begin{tikzpicture}\draw[black!40,line width=2pt](0,0)--(4.4,0);\fill[ember](3.5,0) circle (3pt);\node[below] at (0,0){\scriptsize thấp};\node[below] at (4.4,0){\scriptsize cao};\end{tikzpicture}\\[3pt]Điểm nghi ngờ không phải xác suất ảnh giả.}
+ \column{.48\textwidth}\panel{Định vị: nên nhìn vào đâu?}{\centering\begin{tikzpicture}[x=.37cm,y=.26cm]\fill[sea!8](0,0) rectangle(8,3);\fill[orange!65](4,1) rectangle(6,2);\draw[step=1,white](0,0) grid(8,3);\end{tikzpicture}\\[2pt]Bản đồ minh họa, không phải kết quả đo.}
+ \end{columns}
+ \takeaway{Fusion trong bài này chỉ trả về điểm cấp ảnh.}
+\end{frame}
+
+\input{jpeg}
+\input{traces}
+\input{benchmark}
+\end{document}

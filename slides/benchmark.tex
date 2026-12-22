@@ -1,0 +1,68 @@
+% Frames 16–22. Source: docs/fusion-e009/{CASES,RESULTS}.md and audited CSVs.
+\begin{frame}{Fusion: lấy trung bình điểm, không bỏ phiếu}
+ \panel{Một ảnh đã sửa trên AutoSplice}{\centering JPEG: \textbf{0,552}\qquad Copy–move: \textbf{0,00004}\qquad AI: \textbf{0,905}}
+ \begin{center}\large $\underbrace{(0{,}552+0{,}00004+0{,}905)/3}_{\text{điểm fusion}}\;\approx\;0{,}486\;<\;0{,}488$\\[4pt]\small Ngưỡng fusion đã khóa: ảnh này bị bỏ sót.\end{center}
+ \takeaway{Thiếu điểm thì bỏ khỏi phép tính. Điểm gần 0 vẫn phải tính.}
+ \begin{center}\aside{Ca A1: AI riêng vượt ngưỡng 0,888. Các số hiển thị đã làm tròn.}\end{center}
+\end{frame}
+
+\begin{frame}{Benchmark: giữ nguyên ảnh, giữ nguyên ngưỡng}
+ \begin{center}\begin{tabular}{cccc}\toprule CASIA & AutoSplice & CoMoFoD & CocoGlide\\\midrule 7.601 & 876 & 320 & 1.024\\\bottomrule\end{tabular}\end{center}
+ \panel{Mỗi ảnh được chấm ở bảy điều kiện độc lập}{Ảnh gốc, JPEG Q75, thu nhỏ rồi phóng lại, chụp màn hình \textbf{mô phỏng}, thêm nhiễu, làm mờ và chỉnh màu.}
+ \textbf{So sánh:} ba bộ dò riêng, fusion không AI và fusion có AI. Ngưỡng giữ nguyên sau biến đổi; CocoGlide dùng ngưỡng của AutoSplice.
+ \takeaway{9.821 ảnh $\times$ 7 điều kiện = 68.747 lượt, không phải 68.747 ảnh độc lập.}
+\end{frame}
+
+\begin{frame}{Xếp hạng khác với bật cảnh báo}
+ \begin{center}\begin{tikzpicture}[x=1cm,y=1cm]
+ \draw[flow](0,0)--(10,0) node[right]{\small Điểm};
+ \foreach \x/\s/\c in {1.2/thật/sea,4.8/sửa/ember,8.1/sửa/ember}{\fill[\c](\x,0)circle(3pt);\node[above=3pt,text=\c] at (\x,0){\s};}
+ \draw[dashed,inkblue,thick](6.6,-.35)--(6.6,.65);\node[below,text=inkblue] at (6.6,-.3){\small ngưỡng báo động};
+ \end{tikzpicture}\end{center}
+ \begin{columns}[T,onlytextwidth]\column{.485\textwidth}\panel{AUC: thứ tự}{Ảnh sửa có thường đứng cao hơn ảnh thật? Mốc 0,5 tương ứng xếp ngẫu nhiên.}\column{.485\textwidth}\panel{F1: quyết định ở một ngưỡng}{Cân bằng giữa bắt được ảnh sửa và việc các báo động đưa ra có đúng không.}\end{columns}
+ \takeaway{Dịch vạch ngưỡng có thể đổi F1 dù thứ tự không đổi.}
+\end{frame}
+
+\begin{frame}{Ảnh gốc: thêm AI vào fusion làm AUC tăng trên cả bốn tập}
+ \begin{center}\small Mỗi ô: \textbf{AUC / F1}. Dấu —: không có điểm JPEG cho PNG gốc.\\[6pt]
+ \setlength{\tabcolsep}{6pt}\renewcommand{\arraystretch}{1.14}
+ \begin{tabular}{lcccc}\toprule Phương pháp & CASIA & AutoSplice & CoMoFoD & CocoGlide\\\midrule
+ JPEG & 0,350 / 0,357 & 0,485 / 0,757 & — & —\\
+ Copy–move & 0,593 / 0,334 & 0,549 / 0,758 & 0,684 / 0,762 & 0,516 / 0,667\\
+ AI riêng & 0,616 / 0,368 & \textbf{0,860} / 0,800 & 0,493 / 0,568 & 0,586 / 0,550\\\midrule
+ Fusion không AI & 0,532 / 0,329 & 0,542 / 0,758 & 0,684 / 0,762 & 0,516 / 0,514\\
+ \rowcolor{sea!12}Fusion có AI & 0,594 / 0,330 & 0,659 / 0,785 & 0,709 / 0,741 & 0,539 / 0,544\\\bottomrule
+ \end{tabular}\end{center}
+ \takeaway{CoMoFoD: AUC tăng nhưng F1 giảm; khoảng 95\% của $\Delta$AUC chứa 0.}
+\end{frame}
+
+\begin{frame}{AutoSplice: ít bỏ sót hơn, nhưng báo nhầm nhiều hơn}
+ \begin{center}\renewcommand{\arraystretch}{1.3}\begin{tabular}{lcc}\toprule
+ & \textbf{Bỏ sót ảnh sửa} & \textbf{Báo nhầm ảnh thật}\\\midrule
+ AI riêng & 138 / 535 & 61 / 341\\
+ Fusion có AI & 18 / 535 & 265 / 341\\\bottomrule\end{tabular}\end{center}
+ \begin{columns}[T,onlytextwidth]\column{.485\textwidth}\panel{Lợi ích}{\centering\Large\textcolor{sea}{120}\\\normalsize lượt bỏ sót ít hơn.}\column{.485\textwidth}\panel{Chi phí}{\centering\Large\textcolor{ember}{204}\\\normalsize lượt báo nhầm nhiều hơn.}\end{columns}
+ \takeaway{AI giúp fusion, nhưng AI riêng vẫn xếp hạng tốt hơn fusion trên AutoSplice.}
+\end{frame}
+
+\newcommand{\gain}[1]{\cellcolor{sea!12}#1}
+\newcommand{\loss}[1]{\cellcolor{ember!12}#1}
+\begin{frame}{Sau biến đổi: độ bền phụ thuộc cả thao tác lẫn bộ ảnh}
+ \begin{center}\small $\Delta$AUC của \textbf{fusion có AI} trên cùng các ảnh có điểm ở cả hai điều kiện.\\[5pt]
+ \setlength{\tabcolsep}{10pt}\renewcommand{\arraystretch}{1.10}
+ \begin{tabular}{lcccc}\toprule & CASIA & AutoSplice & CoMoFoD & CocoGlide\\\midrule
+ JPEG Q75 & \gain{+0,042} & \loss{−0,003} & \loss{−0,022} & \gain{+0,005}\\
+ Resize & \loss{−0,005} & \loss{\textbf{−0,108}} & \loss{−0,002} & \loss{−0,035}\\
+ Chụp màn hình mô phỏng & \loss{−0,002} & \loss{−0,066} & \loss{−0,002} & \loss{−0,021}\\
+ Nhiễu Gaussian & \gain{+0,025} & \loss{−0,033} & \gain{+0,006} & \gain{+0,003}\\
+ Làm mờ & \gain{+0,011} & \loss{−0,107} & \loss{−0,059} & \loss{\textbf{−0,036}}\\
+ Chỉnh màu & \gain{+0,030} & \loss{−0,013} & \loss{−0,009} & \loss{−0,005}\\\bottomrule\end{tabular}\end{center}
+ \takeaway{Sau làm mờ, AUC trên CocoGlide còn 0,504: gần mức xếp ngẫu nhiên.}
+\end{frame}
+
+\begin{frame}{Trở lại bãi xe: ta có thể khẳng định điều gì?}
+ \begin{columns}[c,onlytextwidth]\column{.31\textwidth}\centering\parking{}\\[4pt]\aside{Chỉ có ảnh B.}\column{.65\textwidth}\panel{Kết luận}{AI giúp fusion xếp hạng tốt hơn fusion không AI trên bốn tập gốc. Không có phương pháp thắng mọi tập và mọi chỉ số.}\end{columns}
+ \small Fusion chỉ chấm cấp ảnh. Epoch 9 từng được chọn sau khi xem CocoGlide; CASIA và CoMoFoD cũng đã được xem trước. Không coi đây là kiểm chứng hoàn toàn độc lập.
+ \takeaway{Dấu vết giúp quyết định nên kiểm tra gì tiếp, không chứng minh xe từng ở đó.}
+ \begin{center}\small Hỏi đáp \quad$\cdot$\quad \href{https://github.com/BaryuH/Aletheia/blob/7429cde/docs/fusion-e009/RESULTS.md}{\textcolor{inkblue}{Báo cáo và bảng số liệu}}\end{center}
+\end{frame}

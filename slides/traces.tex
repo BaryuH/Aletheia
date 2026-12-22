@@ -1,0 +1,195 @@
+% 9
+\begin{frame}{Block-DCT: nhiều mảnh cùng chỉ về một hướng}
+\begin{block}{So từng ô nhỏ qua cách sáng tối biến đổi bên trong ô}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+  \node[text=inkblue] at (3.45,2.85) {Hai vùng mặt đường};
+  \foreach \offset in {0,4.5}{
+    \begin{scope}[xshift=\offset cm]
+      \fill[inkblue!13] (0,0) rectangle (2.4,2.4);
+      \draw[white,step=.8cm] (0,0) grid (2.4,2.4);
+      \draw[inkblue!75,thick] (.15,.25)--(.42,.47)--(.59,.36)
+        (.30,1.08)--(.48,1.36)--(.63,1.39)
+        (.14,1.87)--(.39,1.98)--(.63,1.81);
+      \foreach \x/\y in {.96/.48,1.34/.22,1.45/1.18,1.14/1.91,1.86/.37,2.19/1.42,1.93/2.12}
+        \fill[inkblue!65] (\x,\y) circle (1.3pt);
+      \draw[inkblue!55] (0,0) rectangle (2.4,2.4);
+    \end{scope}}
+  \foreach \y in {.4,1.2,2.0}{
+    \fill[sea] (.40,\y) circle (2pt);
+    \draw[sea,thick,->] (.45,\y)--(4.88,\y);}
+  \node[text=sea] at (3.45,-.43) {Cùng hướng, cùng khoảng dịch};
+  \draw[inkblue!24] (7.45,-.25)--(7.45,2.64);
+  \begin{scope}[xshift=8.1cm]
+    \node[text=inkblue] at (2,2.85) {Tường gạch thật};
+    \fill[ember!21] (0,0) rectangle (4,2.4);
+    \foreach \y in {.6,1.2,1.8}{\draw[white,very thick] (0,\y)--(4,\y);}
+    \foreach \y in {0,1.2}{\foreach \x in {1,2,3}{\draw[white,very thick] (\x,\y)--++(0,.6);}}
+    \foreach \y in {.6,1.8}{\foreach \x in {.5,1.5,2.5,3.5}{\draw[white,very thick] (\x,\y)--++(0,.6);}}
+    \draw[ember!65] (0,0) rectangle (4,2.4);
+    \node[text=inkblue] at (2,-.43) {Hoa văn cũng lặp đều};
+  \end{scope}
+\end{tikzpicture}
+\end{block}
+\takeaway{Nhiều ô cùng dịch là một manh mối, chưa phải bằng chứng sao chép.}
+\end{frame}
+
+% 10
+\begin{frame}{PatchMatch: một cặp khớp gợi ý cho ô hàng xóm}
+\begin{block}{Từ cặp A và B, thử các ô ngay bên cạnh}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+  \foreach \dx/\tag in {0/A,4.15/B}{
+    \begin{scope}[xshift=\dx cm]
+      \fill[sea!10] (0,0) rectangle (1.8,1.8);
+      \fill[sea!35] (0,.9) rectangle (.9,1.8);
+      \draw[sea,step=.9cm] (0,0) grid (1.8,1.8);
+      \node[font=\bfseries,text=inkblue] at (.45,1.35) {\tag};
+      \fill[sea] (1.35,1.35) circle (2.5pt);
+      \draw[sea,thick] (.32,.33)--(.58,.57) (1.22,.55)--(1.48,.35);
+    \end{scope}}
+  \draw[sea,very thick,->] (.5,1.82) .. controls (1.35,2.7) and (3.65,2.7) .. (4.59,1.82);
+  \draw[sea,thick,->] (1.4,1.29)--(5.42,1.29);
+  \draw[sea,thick,->] (.52,.55)--(4.52,.55);
+  \draw[sea,thick,->] (1.43,.33)--(5.43,.33);
+  \node[text=inkblue] at (2.98,-.5) {Ba cặp lân cận cũng khớp};
+  \draw[inkblue!24] (6.85,-.3)--(6.85,2.5);
+  \begin{scope}[xshift=8.1cm]
+    \fill[inkblue!7] (0,-.05) rectangle (3.6,2.15);
+    \foreach \x/\y/\u/\v in {.5/.5/1.12/1.04,1.8/.58/1.41/.18,2.8/.46/3.26/.84,.55/1.58/.21/1.95,1.7/1.63/2.29/1.5,2.93/1.63/2.58/1.12}{
+      \fill[inkblue] (\x,\y) circle (1.8pt);
+      \draw[inkblue,thick,->] (\x,\y)--(\u,\v);}
+    \node[text=inkblue] at (1.8,-.5) {Đối chiếu: hướng rời rạc};
+  \end{scope}
+\end{tikzpicture}
+\par{\footnotesize Zernike: mô tả hình dạng quanh ô \quad$\cdot$\quad Kiểm tra hình học: so các hướng dịch}
+\end{block}
+\takeaway{Một cặp gợi ý nơi tìm; các cặp lân cận cho biết cụm có khớp hay không.}
+\end{frame}
+
+% 11
+\begin{frame}{SIFT + RANSAC: khớp điểm mốc khi vùng bị xoay}
+\begin{block}{Những điểm nào còn khớp sau cùng một phép xoay và dịch?}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+  \foreach \dx/\dy/\ang/\id in {0/0/0/L,6.4/.25/14/R}{
+    \begin{scope}[shift={(\dx,\dy)},rotate=\ang]
+      \draw[fill=inkblue!9,draw=inkblue,thick,rounded corners=2pt] (-1.25,-.85) rectangle (1.25,.85);
+      \fill[sea!65] (-.68,-.2)--(.22,-.2)--(.22,-.41)--(.78,0)--(.22,.41)--(.22,.2)--(-.68,.2)--cycle;
+      \coordinate (\id a) at (-.98,.62);
+      \coordinate (\id b) at (.78,0);
+      \coordinate (\id c) at (-.98,-.62);
+      \foreach \key in {a,b,c}{\fill[sea] (\id\key) circle (2.8pt);}
+    \end{scope}}
+  \foreach \key in {a,b,c}{\draw[sea,thick,->,shorten <=3pt,shorten >=3pt] (L\key)--(R\key);}
+  \draw[ember,thick,dashed] (La)--(Rc) node[pos=.5,fill=white,text=ember,font=\bfseries] {$\times$};
+  \node[text=inkblue] at (3.2,-1.45) {Nét đứt: cặp sai, không theo phép biến đổi của các cặp còn lại};
+\end{tikzpicture}
+\end{block}
+\takeaway{SIFT tìm mốc; RANSAC giữ các cặp nhất quán để chồng hai vùng kiểm tra.}
+\end{frame}
+
+% 12
+\begin{frame}{DWT: phần hạt mịn có đều với nền không?}
+\begin{block}{Hai mảng cùng độ sáng trung bình}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+  \node[text=inkblue] at (2.05,2.55) {Vùng ảnh};
+  \node[text=inkblue] at (6,2.55) {Nét lớn};
+  \node[text=inkblue] at (9.5,2.55) {Dao động nhỏ};
+  \foreach \dy/\labeltext in {1.25/{Có hạt},0/{Trơn}}{
+    \node[anchor=east,text=inkblue] at (.5,{\dy+.44}) {\labeltext};
+    \filldraw[fill=inkblue!23,draw=inkblue!55] (.85,\dy) rectangle ++(2.4,.88);
+    \draw[inkblue,thick,->] (3.48,{\dy+.44})--(4.65,{\dy+.44});
+    \filldraw[fill=inkblue!23,draw=inkblue!55] (4.8,\dy) rectangle ++(2.4,.88);
+    \node[text=inkblue] at (7.82,{\dy+.44}) {$+$};
+    \filldraw[fill=mist,draw=inkblue!55] (8.3,\dy) rectangle ++(2.4,.88);}
+  \foreach \x/\y in {.19/.16,.42/.55,.57/.29,.76/.68,.88/.43,1.05/.22,1.27/.61,1.49/.36,1.70/.63,1.93/.23,2.10/.52,2.23/.31}{
+    \foreach \base in {.85,8.3}{
+      \fill[inkblue!72] ({\base+\x},{1.25+\y}) circle (1.1pt);
+      \fill[white] ({\base+\x+.04},{1.25+\y+.06}) circle (1.1pt);}}
+  \node[text=inkblue] at (6,-.44) {Gần như nhau};
+  \node[text=sea] at (9.5,-.44) {Khác độ hạt};
+\end{tikzpicture}
+\end{block}
+\takeaway{DWT tách được chênh lệch độ hạt; cỏ và trời thật cũng có thể khác nhau.}
+\end{frame}
+
+% 13
+\begin{frame}{CFA: máy ảnh đã điền những màu nào?}
+\begin{block}{Trên cảm biến Bayer, mỗi ô chỉ đo một màu}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth]
+  \begin{scope}[x=.78cm,y=.78cm]
+    \foreach \x/\y/\ch/\col in {0/2/B/blue,1/2/G/green,2/2/B/blue,0/1/G/green,1/1/R/red,2/1/G/green,0/0/B/blue,1/0/G/green,2/0/B/blue}{
+      \filldraw[draw=white,fill=\col!27] (\x,\y) rectangle ++(1,1);
+      \node[text=inkblue] at ({\x+.5},{\y+.5}) {\ch};}
+    \draw[inkblue,very thick] (1,1) rectangle (2,2);
+  \end{scope}
+  \node[text=inkblue] at (1.17,-.45) {Ô giữa đo đỏ (R)};
+  \draw[sea,thick,->] (2.65,1.17)--(3.65,1.17);
+  \begin{scope}[shift={(4.05,0)},x=.78cm,y=.78cm]
+    \node[draw=inkblue,thick,fill=red!16,minimum size=.6cm] at (1.5,1.5) {G?};
+    \foreach \x/\y in {.5/1.5,2.5/1.5,1.5/.5,1.5/2.5}{
+      \node[circle,fill=green!27,inner sep=3pt] at (\x,\y) {G};
+      \draw[sea,->,shorten <=.24cm,shorten >=.33cm] (\x,\y)--(1.5,1.5);}
+  \end{scope}
+  \node[text=inkblue] at (5.22,-.45) {Ước lượng lục (G) từ lân cận};
+  \draw[inkblue!24] (7.42,-.24)--(7.42,2.55);
+  \node[anchor=west,text=inkblue,align=left] at (7.8,1.58) {Nhịp nội suy lệch cục bộ};
+  \node[anchor=west,text=sea,font=\bfseries] at (7.8,.88) {$\rightarrow$ Xem lại vùng đó};
+\end{tikzpicture}
+\end{block}
+\takeaway{Nếu thu nhỏ làm mất dấu CFA trên toàn ảnh, bộ dò không cho điểm.}
+\end{frame}
+
+% 14
+\begin{frame}{RGB và SRM: một ảnh, hai góc nhìn}
+\begin{block}{Nếu nền được vẽ mới, có thể chẳng có bản sao nào để khớp}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[text=inkblue,font=\bfseries] at (2.25,2.78) {RGB: ảnh màu};
+  \node[text=inkblue,font=\bfseries] at (8.45,2.78) {SRM: phần dư};
+  \foreach \dx/\road/\grass/\stripe/\crack in {0/inkblue!32/sea!33/white/inkblue!70,6.2/inkblue!80/inkblue!80/inkblue!80/mist}{
+    \begin{scope}[xshift=\dx cm]
+      \fill[\road] (0,0) rectangle (4.5,2.32);
+      \fill[\grass] (0,1.69)--(4.5,2.15)--(4.5,2.32)--(0,2.32)--cycle;
+      \draw[\crack,thick] (0,1.69)--(4.5,2.15);
+      \foreach \x in {.55,1.78,3.01}{
+        \filldraw[fill=\stripe,draw=\crack,thick] (\x,.28)--++(.16,0)--++(.45,1.04)--++(-.15,0)--cycle;}
+      \draw[\crack,thin] (1.17,.65)--(1.32,.75)--(1.42,.72)--(1.57,.87)
+        (1.42,.72)--(1.52,.59) (3.77,.82)--(3.89,1.03)--(4.04,1.11);
+      \draw[inkblue!70] (0,0) rectangle (4.5,2.32);
+    \end{scope}}
+  \node[text=inkblue] at (2.25,-.48) {Vạch sơn, mặt đường, bãi cỏ};
+  \node[text=inkblue] at (8.45,-.48) {Cạnh vạch sơn và vết nứt nổi lên};
+\end{tikzpicture}
+\end{block}
+\takeaway{SRM làm nổi biến thiên cục bộ, không phải mặt nạ vùng giả.}
+\end{frame}
+
+% 15
+\begin{frame}{Từ đáp án vùng sửa tới một điểm cho cả ảnh}
+\begin{block}{Khi học: đối chiếu bản đồ dự đoán với mặt nạ vùng sửa}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth,
+  branch/.style={draw=sea,rounded corners=2pt,fill=sea!10,minimum width=1.2cm,minimum height=.55cm},
+  flow/.style={draw=sea,thick,->}]
+  \node[text=inkblue,anchor=west] at (0,2.35) {\textbf{Khi kiểm tra:} chỉ có ảnh};
+  \node[draw=inkblue,fill=mist,rounded corners=2pt,minimum width=1.1cm,minimum height=.85cm] (img) at (.65,1) {Ảnh};
+  \node[branch] (rgb) at (2.75,1.62) {RGB};
+  \node[branch] (srm) at (2.75,.38) {SRM};
+  \node[branch,align=center,minimum height=.95cm] (join) at (5,1) {Ghép\\đặc trưng};
+  \draw[flow] (img.east)--(rgb.west); \draw[flow] (img.east)--(srm.west);
+  \draw[flow] (rgb.east)--(join.west); \draw[flow] (srm.east)--(join.west);
+  \draw[flow] (join.east)--(6.55,1);
+  \filldraw[draw=inkblue,fill=mist] (6.65,.33) rectangle (8.52,1.67);
+  \fill[sea!55] (7.68,.77)--(7.95,.67)--(8.12,.82)--(7.97,.99)--(7.70,.93)--cycle;
+  \draw[ember,dashed,thick] (7.89,.84) ellipse (.37 and .29);
+  \node[text=inkblue] at (7.58,-.08) {Một bản đồ};
+  \draw[flow] (8.65,1)--(9.7,1);
+  \node[draw=inkblue,rounded corners=2pt,fill=inkblue!10,align=center,minimum height=.85cm] at (10.9,1) {Điểm cả ảnh};
+\end{tikzpicture}
+\end{block}
+\takeaway{Lấy trung bình 1\% vị trí có điểm cao nhất; không phải 1\% ảnh đã bị sửa.}
+\end{frame}
