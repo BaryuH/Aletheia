@@ -1,0 +1,29 @@
+{
+  "git_commit": "13218d20bc3c642f2586994f39caa96b5b742c17",
+  "python": "3.12.10",
+  "versions": {
+    "numpy": "2.5.5",
+    "torch": "2.16.0+cpu",
+    "pillow": "13.0.0"
+  },
+  "checkpoint_sha256": "acbce2c73311ac2df081329369f55ebdedea7571530fc9a85e0c499ab2346b89",
+  "conditions": [
+    "none",
+    "jpeg_recompress",
+    "social_resize",
+    "screen_recapture",
+    "gaussian_noise",
+    "blur",
+    "color_jitter"
+  ],
+  "manifests": {
+    "casia2": "eda44388a6dd43617b27fb4e46efadcda8329e1e4b490442df87cea77cce4b04",
+    "autosplice": "13b1c1ba31cbccb550da89eb6c4ab890482c4de01b802492c224183ff1955ba0",
+    "comofod": "c924bda7d8d636ef2f047ac2cd6fd97ee628846166a8dc45721e3420f62303ee",
+    "cocoglide": "8735b4cbd8bb1a98f97f941a3ddf9ce743758417986f44e1e9f2e6a285e9e8e0"
+  },
+  "metric_scope": "image-level, simulated screen recapture; no pixel claims",
+  "profile_source_sha256": "8f98388261f2cc066798a3f422db03b6e8f872808fe4866c1f9c4db0c035a6b2",
+  "runner_sha256": "b71559e79cf58a9e22d7676c32f3dc202ae6c06d25f796beeb4ec6eff39de1df",
+  "jpeg_codec": "8.0"
+}

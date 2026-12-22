@@ -1,0 +1,21 @@
+dataset,profile,method,total,scored,abstained,threshold,threshold_source,auc,f1,accuracy,contributors_histogram
+casia2,none,jpeg_struct,7601,7601,0,0.3816034560971991,casia2/validation:max_f1_highest_on_tie,0.3500550214028676,0.35677196019039376,0.2177345086172872,
+casia2,none,copymove_noise,7601,7601,0,0.5736784224184271,casia2/validation:max_f1_highest_on_tie,0.5932446340135085,0.33437588854137046,0.6920142086567557,
+casia2,none,ai_deep,7601,7601,0,0.8876773118972778,checkpoint:autosplice/validation,0.6157805557110791,0.36773428232502964,0.6493882383896855,
+casia2,none,without_ai,7601,7601,0,0.5412401052148264,casia2/validation:max_f1_highest_on_tie,0.5319598511724496,0.3289928248737709,0.6678068675174319,"{""2"": 7601}"
+casia2,none,with_ai,7601,7601,0,0.6512686312323553,casia2/validation:max_f1_highest_on_tie,0.5938837170240597,0.33015873015873015,0.6946454413892909,"{""3"": 7601}"
+autosplice,none,jpeg_struct,876,876,0,0.4615308418147091,autosplice/validation:max_f1_highest_on_tie,0.4848959903527284,0.7565649396735273,0.6084474885844748,
+autosplice,none,copymove_noise,876,876,0,0.0,autosplice/validation:max_f1_highest_on_tie,0.5490859758270068,0.7583274273564847,0.610730593607306,
+autosplice,none,ai_deep,876,876,0,0.8876773118972778,checkpoint:autosplice/validation,0.8599720448378874,0.7995971802618328,0.7728310502283106,
+autosplice,none,without_ai,876,876,0,0.24556186055968415,autosplice/validation:max_f1_highest_on_tie,0.5419738537013183,0.7583274273564847,0.610730593607306,"{""2"": 876}"
+autosplice,none,with_ai,876,876,0,0.48843583965189064,autosplice/validation:max_f1_highest_on_tie,0.6591224271658399,0.7851176917236142,0.6769406392694064,"{""3"": 876}"
+comofod,none,jpeg_struct,320,0,320,0.5,default_no_validation_evidence,,,,
+comofod,none,copymove_noise,320,320,0,0.415886460165723,comofod/validation:max_f1_highest_on_tie,0.6839453125,0.7624309392265194,0.73125,
+comofod,none,ai_deep,320,320,0,0.8876773118972778,checkpoint:autosplice/validation,0.49261718749999994,0.5684210526315789,0.4875,
+comofod,none,without_ai,320,320,0,0.415886460165723,comofod/validation:max_f1_highest_on_tie,0.6839453125,0.7624309392265194,0.73125,"{""1"": 320}"
+comofod,none,with_ai,320,320,0,0.4875507950782776,comofod/validation:max_f1_highest_on_tie,0.7094921875,0.7409326424870466,0.6875,"{""2"": 320}"
+cocoglide,none,jpeg_struct,1024,0,1024,0.4615308418147091,autosplice/validation:max_f1_highest_on_tie,,,,
+cocoglide,none,copymove_noise,1024,1024,0,0.0,autosplice/validation:max_f1_highest_on_tie,0.5160598754882812,0.6666666666666666,0.5,
+cocoglide,none,ai_deep,1024,1024,0,0.8876773118972778,checkpoint:autosplice/validation,0.5859642028808594,0.5502958579881657,0.5546875,
+cocoglide,none,without_ai,1024,1024,0,0.24556186055968415,autosplice/validation:max_f1_highest_on_tie,0.5160598754882812,0.5144508670520231,0.5078125,"{""1"": 1024}"
+cocoglide,none,with_ai,1024,1024,0,0.48843583965189064,autosplice/validation:max_f1_highest_on_tie,0.5391883850097656,0.5442684063373718,0.5224609375,"{""2"": 1024}"

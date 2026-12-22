@@ -1,0 +1,90 @@
+{
+  "casia2": {
+    "jpeg_struct": {
+      "threshold": 0.3816034560971991,
+      "origin": "casia2/validation:max_f1_highest_on_tie"
+    },
+    "copymove_noise": {
+      "threshold": 0.5736784224184271,
+      "origin": "casia2/validation:max_f1_highest_on_tie"
+    },
+    "ai_deep": {
+      "threshold": 0.8876773118972778,
+      "origin": "checkpoint:autosplice/validation"
+    },
+    "without_ai": {
+      "threshold": 0.5412401052148264,
+      "origin": "casia2/validation:max_f1_highest_on_tie"
+    },
+    "with_ai": {
+      "threshold": 0.6512686312323553,
+      "origin": "casia2/validation:max_f1_highest_on_tie"
+    }
+  },
+  "autosplice": {
+    "jpeg_struct": {
+      "threshold": 0.4615308418147091,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "copymove_noise": {
+      "threshold": 0.0,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "ai_deep": {
+      "threshold": 0.8876773118972778,
+      "origin": "checkpoint:autosplice/validation"
+    },
+    "without_ai": {
+      "threshold": 0.24556186055968415,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "with_ai": {
+      "threshold": 0.48843583965189064,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    }
+  },
+  "comofod": {
+    "jpeg_struct": {
+      "threshold": 0.5,
+      "origin": "default_no_validation_evidence"
+    },
+    "copymove_noise": {
+      "threshold": 0.415886460165723,
+      "origin": "comofod/validation:max_f1_highest_on_tie"
+    },
+    "ai_deep": {
+      "threshold": 0.8876773118972778,
+      "origin": "checkpoint:autosplice/validation"
+    },
+    "without_ai": {
+      "threshold": 0.415886460165723,
+      "origin": "comofod/validation:max_f1_highest_on_tie"
+    },
+    "with_ai": {
+      "threshold": 0.4875507950782776,
+      "origin": "comofod/validation:max_f1_highest_on_tie"
+    }
+  },
+  "cocoglide": {
+    "jpeg_struct": {
+      "threshold": 0.4615308418147091,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "copymove_noise": {
+      "threshold": 0.0,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "ai_deep": {
+      "threshold": 0.8876773118972778,
+      "origin": "checkpoint:autosplice/validation"
+    },
+    "without_ai": {
+      "threshold": 0.24556186055968415,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    },
+    "with_ai": {
+      "threshold": 0.48843583965189064,
+      "origin": "autosplice/validation:max_f1_highest_on_tie"
+    }
+  }
+}
