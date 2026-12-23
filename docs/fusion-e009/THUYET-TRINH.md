@@ -1,5 +1,7 @@
 # Aletheia — Nếu một chiếc xe bị xóa khỏi ảnh, ta tìm dấu vết ở đâu?
 
+**Tập nói theo vai:** [Bốn sổ tay và 60 câu phản biện có đáp án](../on-thuyet-trinh/README.md) dùng lịch 30 phút **có demo**. Mỗi người có lời nói theo slide, hình cần chỉ và phần kiến thức để trả lời thầy.
+
 **Kịch bản 22 slide · 27 phút trình bày + 3 phút hỏi đáp = 30 phút.** Mốc giờ tính từ lúc bắt đầu. Slide 1 cũng là trang bìa; không thêm slide mục lục hay cảm ơn. Phần in đậm đầu mỗi slide là tiêu đề có thể đưa thẳng vào PowerPoint. “Chiếu” là nội dung trên màn hình; “Nói” là lời dẫn, không chép cả đoạn lên slide.
 
 | Mốc | Slide | Người nói gợi ý | Câu hỏi khán giả cần trả lời được |
