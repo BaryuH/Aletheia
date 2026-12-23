@@ -15,10 +15,10 @@ python -m pip install -e ".[dev,app]"
 python -m pytest
 ```
 
-To inspect an individual image, start the local workbench:
+For the [Vietnamese image-forensics web demo](app/README.md), upload a JPEG/PNG or try the built-in parking-lot pair. The app shows image-level fusion, per-analyzer scores and selectable evidence overlays. To enable the epoch-9 AI checkpoint, see the [checkpoint setup](app/README.md).
 
 ```sh
-python -m streamlit run app/streamlit_app.py --server.address localhost
+python -m streamlit run app/streamlit_app.py
 ```
 
 To try the benchmark, first [stage the validation IDs](data/README.md#frozen-benchmark-splits), then run:
