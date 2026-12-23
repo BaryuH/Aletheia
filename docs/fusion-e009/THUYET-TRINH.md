@@ -11,6 +11,8 @@
 | 17:00–27:00 | 16–22 | Gia Huy | Gộp bằng chứng ra sao, và thực tế có tốt hơn không? |
 | 27:00–30:00 | Giữ slide 22 | Cả nhóm | Hỏi đáp |
 
+**Phương án có demo trực tiếp, vẫn đủ 30 phút:** dùng 03:00 cho slide 1–4, 03:30 cho 5–8, 05:00 cho 9–13, 02:15 cho 14–15 và 01:00 cho slide 16. Chuyển sang [demo web 5 phút](../../app/README.md#kịch-bản-demo-5-phút) lúc **14:45–19:45**. Quay lại slide 17–22 lúc **19:45–27:00**, sau đó hỏi đáp **27:00–30:00**. Các mốc trên tiêu đề từng slide bên dưới là lịch *không demo*.
+
 ## I. Đặt vấn đề → image forensics là gì?
 
 ### 1 · 00:00–01:00 · Chiếc xe đã biến mất hay chưa từng ở đó?

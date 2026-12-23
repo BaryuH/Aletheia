@@ -6,7 +6,14 @@ import streamlit as st
 from PIL import Image
 
 from examples import example_image
-from workbench import MAX_DEMO_PIXELS, MAX_DEMO_SIDE, MAX_UPLOAD_BYTES, inspect_image, load_ai
+from localization import marked_image, mask_png, pixel_mask
+from workbench import ROOT, MAX_DEMO_PIXELS, MAX_DEMO_SIDE, MAX_UPLOAD_BYTES, inspect_image, load_ai
+
+LOCAL_CASES = {
+    'AutoSplice · Hổ giữa cây lá (A1)': 'autosplice/manipulated/54541_1.jpg',
+    'CoMoFoD · Sao chép vùng (002)': 'comofod/002_F.png',
+    'CocoGlide · Inpainting (C2)': 'cocoglide/manipulated/glide_inpainting_val2017_366199_up.png',
+}
 
 MODULES = {
     'jpeg_struct': ('Dấu nén JPEG', 'Tìm khác biệt về lịch sử nén giữa các vùng.'),
@@ -26,7 +33,8 @@ get_example = st.cache_data(show_spinner=False, max_entries=2)(example_image)
 
 
 def clear_result():
-    st.session_state.pop('inspection', None)
+    st.session_state.pop('inspection_dl', None)
+    st.session_state.pop('layer', None)
 
 
 def score_text(score):
@@ -34,7 +42,8 @@ def score_text(score):
 
 
 def show_result(record):
-    name, image, results, fused, threshold, has_ai = record
+    name, image, results, fused, threshold, pixel_cut = record
+    has_ai = pixel_cut is not None
     st.divider()
     st.caption('02  /  KẾT QUẢ GIÁM ĐỊNH')
     if fused.score is None:
@@ -58,24 +67,48 @@ def show_result(record):
         with col.container(border=True):
             st.metric(title, score_text(res.score))
             st.caption(description if res.score is not None else REASONS.get(res.details.get('status'), 'Bộ dò không có điểm.'))
+    h, w = image.rgb.shape[:2]
+    dl_heat = results['ai_deep'].heatmap
     maps = [key for key in MODULES if results[key].heatmap is not None]
+    localization = None
     st.subheader('Đối chiếu vùng ảnh')
+    if has_ai and dl_heat is not None:
+        binary, count = pixel_mask(dl_heat, pixel_cut)
+        localization = {'pixel_threshold': pixel_cut, 'selected_pixels': count, 'total_pixels': h * w}
+        maps.insert(0, 'dl_mask')
+    else:
+        st.info('Không có bản đồ DL cho ảnh này. Lớp JPEG hoặc sao chép không thay thế được mặt nạ DL.')
     if maps:
-        layer = st.selectbox('Lớp bằng chứng', maps, format_func=lambda key: MODULES[key][0], key='layer')
-        heat = results[layer].heatmap
-        # Fixed scale, no per-image normalization: weak evidence remains weak.
-        base = Image.fromarray(image.rgb)
-        mask = Image.fromarray((heat * 192).astype(np.uint8))
-        overlay = Image.composite(Image.new('RGB', base.size, (255, 99, 28)), base, mask)
+        layer = st.selectbox('Lớp bằng chứng', maps, format_func=lambda key:
+                             'DL · Vùng nghi chỉnh sửa' if key == 'dl_mask' else MODULES[key][0], key='layer')
+        if layer == 'dl_mask':
+            overlay = marked_image(image.rgb, binary)
+            caption = 'Vùng màu hồng · dự đoán của DL'
+            if count:
+                st.write(f'DL đánh dấu **{count:,} / {h * w:,} pixel** ({100 * count / (h * w):.2f}% diện tích ảnh).')
+            else:
+                st.info('Không có pixel nào đạt ngưỡng DL. Điều này không chứng minh ảnh chưa chỉnh sửa.')
+        else:
+            heat = results[layer].heatmap
+            base = Image.fromarray(image.rgb)
+            mask = Image.fromarray((heat * 192).astype(np.uint8))
+            overlay = Image.composite(Image.new('RGB', base.size, (255, 99, 28)), base, mask)
+            caption = 'Lớp phủ cam · ' + MODULES[layer][0]
         original, marked = st.columns(2)
         original.image(image.rgb, caption='Ảnh đầu vào · hướng lưu gốc')
-        marked.image(overlay, caption='Lớp phủ cam · ' + MODULES[layer][0])
-        st.caption('Cam đậm hơn = phản hồi mạnh hơn từ bộ dò đang chọn; không phải mặt nạ xác nhận vùng sửa. Fusion không sinh bản đồ.')
+        marked.image(overlay, caption=caption)
+        if layer == 'dl_mask':
+            st.caption(f'Hồng = điểm pixel ≥ {pixel_cut:g} (ngưỡng checkpoint). Tỷ lệ diện tích không phải độ chính xác. '
+                       'Đây là vùng mô hình đề nghị xem lại, không phải vùng sửa đã được xác nhận. Fusion không sinh mặt nạ.')
+            st.download_button('Tải mặt nạ DL (PNG)', data=mask_png(binary), file_name='aletheia-dl-mask.png',
+                               mime='image/png', help='Trắng: được đánh dấu; đen: không đạt ngưỡng. Đúng kích thước ảnh đầu vào.')
+        else:
+            st.caption('Cam đậm hơn = phản hồi mạnh hơn từ bộ dò đang chọn; không phải mặt nạ xác nhận vùng sửa.')
     else:
         st.image(image.rgb, caption='Ảnh đầu vào')
         st.caption('Không có bản đồ bằng chứng cho ảnh này.')
-    h, w = image.rgb.shape[:2]
-    report = {'filename': name, 'width': w, 'height': h, 'checkpoint': 'rgb-srm-256-e009' if has_ai else None,
+    report = {'filename': name, 'width': w, 'height': h, 'dl_localization': localization,
+              'checkpoint': 'rgb-srm-256-e009' if has_ai else None,
               'reference': 'autosplice/validation', 'configuration': 'with_ai' if has_ai else 'without_ai',
               'fusion_score': fused.score, 'threshold': threshold, 'verdict': verdict,
               'contributors': fused.details['contributors'], 'analyzers': {key: {'score': r.score,
@@ -89,7 +122,10 @@ st.title('Kiểm tra dấu vết chỉnh sửa')
 st.write('Đối chiếu dấu nén JPEG, vùng sao chép và tín hiệu AI trên cùng một tệp ảnh.')
 with st.container(border=True):
     st.caption('01  /  CHỌN BẰNG CHỨNG')
-    source = st.radio('Nguồn ảnh', ['Ảnh của bạn', 'Ảnh minh họa'], horizontal=True, on_change=clear_result)
+    test_root = ROOT / 'data/raw/test'
+    cases = {label: test_root / sid for label, sid in LOCAL_CASES.items() if (test_root / sid).is_file()}
+    sources = ['Ảnh của bạn', 'Ảnh minh họa'] + (['Ca benchmark'] if cases else [])
+    source = st.radio('Nguồn ảnh', sources, horizontal=True, on_change=clear_result)
     raw = None
     if source == 'Ảnh của bạn':
         upload = st.file_uploader('Chọn ảnh JPEG hoặc PNG', type=['jpg', 'jpeg', 'png'], on_change=clear_result)
@@ -99,6 +135,12 @@ with st.container(border=True):
             else:
                 raw, name = upload.getvalue(), upload.name
         st.caption(f'Một khung hình · tối đa {MAX_UPLOAD_BYTES // 2**20} MiB, {MAX_DEMO_PIXELS:,} pixel, cạnh dài nhất {MAX_DEMO_SIDE} px. Không tự thu nhỏ ảnh trước khi phân tích.')
+    elif source == 'Ca benchmark':
+        label = st.selectbox('Chọn bộ dữ liệu và ca minh họa', list(cases), on_change=clear_result)
+        path = cases[label]
+        name, raw = path.name, path.read_bytes()
+        st.image(raw, width=320, caption=LOCAL_CASES[label])
+        st.caption('Chấm lại từ tệp gốc trên máy; không dùng nhãn hay điểm đã lưu. Ngưỡng fusion demo luôn từ AutoSplice.')
     else:
         variant = st.selectbox('Chọn tình huống bãi xe', ['Bản gốc có xe', 'Bản đã sao chép nền để xóa xe'], on_change=clear_result)
         edited = variant.startswith('Bản đã')
@@ -117,10 +159,10 @@ if pressed and raw is not None:
         except (ValueError, OSError, Image.DecompressionBombError) as exc:
             st.error(str(exc))
         else:
-            st.session_state.inspection = (name, *result, ai is not None)
+            st.session_state.inspection_dl = (name, *result, ai.pixel_threshold if ai is not None else None)
         finally:
             stage.empty()
-if 'inspection' in st.session_state:
-    show_result(st.session_state.inspection)
+if 'inspection_dl' in st.session_state:
+    show_result(st.session_state.inspection_dl)
 else:
     st.caption('Chọn “Ảnh minh họa” nếu chưa có tệp. Ảnh được xử lý cục bộ, không được ứng dụng ghi ra đĩa.')
