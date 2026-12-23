@@ -19,12 +19,11 @@ class Evidence:
         self.heatmap = heatmap
         self.details = details
 
-
+# Đổi hệ màu BT.601
 def to_luma(rgb: np.ndarray) -> np.ndarray:
     """BT.601 luminance channel Y in [0, 255] as float64."""
     arr = rgb.astype(np.float64, copy=False)
     return 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
-
 
 def to_ycbcr(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """BT.601 Y, Cb, Cr channels as float64 (Cb/Cr centered around 0)."""
@@ -35,7 +34,7 @@ def to_ycbcr(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     cr = 0.5 * r - 0.418688 * g - 0.081312 * b
     return y, cb, cr
 
-
+# Gaussian tách 1D
 def gaussian_kernel1d(sigma: float) -> np.ndarray:
     """Normalized 1D Gaussian kernel truncated at 3*sigma."""
     if sigma <= 0:
@@ -68,7 +67,7 @@ def gaussian_blur(img: np.ndarray, sigma: float) -> np.ndarray:
     k = gaussian_kernel1d(sigma)
     return convolve1d_reflect(convolve1d_reflect(img.astype(np.float64, copy=False), k, axis=0), k, axis=1)
 
-
+# Box mean 𝑂(𝐻𝑊)
 def box_mean(img: np.ndarray, radius: int) -> np.ndarray:
     """Exact O(H*W) 2D box average of window (2*radius+1)^2 using a summed-area table."""
     arr = img.astype(np.float64, copy=False)
@@ -90,7 +89,7 @@ def dilate_binary(mask: np.ndarray, radius: int) -> np.ndarray:
         return mask.astype(bool, copy=True)
     return box_mean(mask.astype(np.float64), radius) > 0.0
 
-
+# Năng lượng Laplacian
 def laplacian_energy(luma: np.ndarray, radius: int = 3) -> np.ndarray:
     """Local mean |Laplacian| of luminance; vanishes on linear sky/bokeh gradients."""
     lap = np.zeros_like(luma, dtype=np.float64)
@@ -99,7 +98,7 @@ def laplacian_energy(luma: np.ndarray, radius: int = 3) -> np.ndarray:
     )
     return box_mean(np.abs(lap), radius)
 
-
+# Kiểm chứng Warped RGB+NCC
 def warp_bilinear(img: np.ndarray, T: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Warp a 2D or HxWxC float array by sampling img(T(x, y)); returns (warped, valid_mask)."""
     h, w = img.shape[:2]
@@ -222,7 +221,7 @@ def verify_affine_pair_ncc(
 
     return heatmap, confirmed
 
-
+# Chuẩn hóa bền (robust_z, squash)
 def robust_z(values: np.ndarray) -> np.ndarray:
     """(x - median) / (1.4826 * MAD); immune to small manipulated outlier regions."""
     med = float(np.median(values))
