@@ -232,14 +232,14 @@ Columbia (run `e6445cb747ce491ba6352edeaa785c24`): cả 363 ảnh TIFF đều b�
 
 **Vì sao không báo AUC 0.95?** Con số đó đạt được chỉ bằng cách hỏi file dùng bảng lượng tử nào, không phát hiện chỉnh sửa nào. Khi chỉ giữ ảnh có bảng không chuẩn (811 ảnh thật, 2.064 ảnh giả), AUC của ba phương pháp vẫn quanh 0.5, xác nhận module không ăn theo lối tắt này.
 
-### Phân tích hai ca (cùng ảnh nền `Au_nat_00095.jpg`, quality 80)
+### Phân tích hai ca
 
-Hình nằm trong thư mục kết quả: `case_dq_success.png`, `case_dq_failure.png`.
+Cả hai vùng ghép đều lấy từ `Au_nat_00095.jpg` (cồn cát dưới trời xanh, quality 80); hai ảnh nền khác nhau. Hình (chỉ giữ trên máy vì chứa ảnh CASIA): `case_dq_success.png`, `case_dq_failure.png`. "Số lần gặp" dưới đây là của hệ số (0,1), ở các mức `|k|` = 0, 1, 2, 3, 4, 5.
 
-- **Thành công:** `Tp_D_NRN_M_N_nat10143_nat00095_12035.jpg`. Vùng cát được dán từ `Au_nat_10143.bmp`, ảnh **chưa từng nén**. Nền mang dấu nén ở quality 80 rồi 93; vùng cát chỉ mang dấu 93. Nén hai lần khoanh đúng vùng cát (AUC pixel 1.00). ELA sáng ở hàng cây, tức là sáng theo hoa văn chứ không theo vùng sửa (0.41). Ghost không thấy gì (0.19), đúng lý thuyết vì vùng dán không có quality cũ để hiện "bóng ma".
-- **Thất bại:** `Tp_D_NRN_M_N_nat10107_nat00095_11485.jpg`. Vùng bầu trời được dán từ `Au_nat_10107.jpg`, vốn đã nén ở quality 93. Nén hai lần đảo ngược (AUC pixel 0.004). Giải thích: trời gần như phẳng nên các hệ số AC sau lượng tử hóa hầu hết bằng 0, phương pháp không có dữ liệu ở vùng đó, trong khi vùng núi nhiều hoa văn lại có dữ liệu. Chỉ 2 tần số có chu kỳ đủ rõ. Ghost sáng đúng vùng trời (0.96), nhưng cần thận trọng: vùng phẳng cũng có đường cong sai số khác thường, nên đây có thể là trùng hợp do độ phẳng chứ không chắc là "bóng ma" quality.
+- **Thành công:** `Tp_D_NRN_M_N_nat10143_nat00095_12035.jpg`. Nền là thung lũng `Au_nat_10143.bmp`, vùng dán là bãi cát. Tuy là file BMP, ảnh nền vẫn mang dấu nén JPEG cũ: lưu thử ở các quality thì sai khác chạm đáy ở 65. Hệ số (0,1) của nền qua `q = 8` rồi `q = 4`, nên gần như chỉ có `k` chẵn: 1250, 1, 1143, 1, 515, 1. Bãi cát bị phóng to khoảng 1,65 lần khi ghép nên mất dấu quality 80, và có cả `k` lẻ: 216, 334, 182, 105, 74, 42. Nén hai lần khoanh đúng vùng cát (AUC pixel 1.00). ELA sáng ở hàng cây, tức là sáng theo hoa văn chứ không theo vùng sửa (0.41). Ghost không thấy vùng cát (0.19), phù hợp với việc vùng này không còn đáy sai khác ở quality cũ.
+- **Thất bại:** `Tp_D_NRN_M_N_nat10107_nat00095_11485.jpg`. Nền là ngọn núi `Au_nat_10107.jpg`, vùng dán là bầu trời. Bản đồ nén hai lần bị đảo ngược (AUC pixel 0.004). Ảnh nền gốc dùng cùng bảng lượng tử với lần lưu cuối, nên nén lại không tạo ô trống: 71, 149, 122, 109, 99, 71. Chỉ 2 trong 12 tần số vượt ngưỡng, với chu kỳ 12 và 11, nhiều khả năng là nhiễu. Trời lại gần phẳng, chỉ 31% hệ số được xét khác 0 (núi: 84%), nên có ít dữ liệu để chấm. Ghost sáng đúng vùng trời (0.96), nhưng vùng này không có đáy sai khác ở quality 80 như ảnh nguồn, nên có thể chỉ là trùng hợp do độ phẳng chứ không phải "bóng ma" quality.
 
-Bài học: ba phương pháp bổ sung cho nhau. Nén hai lần mạnh khi vùng dán không mang dấu nén cũ; Ghost có thể hữu ích khi vùng dán mang quality khác; ELA bị hoa văn chi phối.
+Bài học: nén hai lần mạnh khi nền có dấu nén hai lần rõ còn vùng dán thì không; nó mất chỗ dựa khi hai lần nén dùng cùng bảng lượng tử. ELA bị hoa văn chi phối. Đuôi file (như `.bmp`) không cho biết lịch sử nén.
 
 ## 8. Tài liệu gốc
 
