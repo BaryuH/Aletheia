@@ -1,17 +1,17 @@
-"""Block-DCT copy-move detection from scratch (Fridrich et al., 2003 + NCC verification).
+"""Phát hiện copy-move bằng Block-DCT viết từ đầu (Fridrich et al., 2003 + kiểm chứng NCC).
 
-Pipeline:
-1. Extract overlapping 8x8 luminance blocks on a strided grid (stride=2).
-2. Filter out flat AND smooth-gradient (sky/bokeh) blocks using BOTH variance and
-   2nd-derivative Laplacian energy (linear ramps have Laplacian == 0).
-3. Compute exact orthonormal 2D DCT (C @ B @ C.T) and keep the first 16 zigzag
-   low-frequency coefficients plus per-block mean RGB.
-4. Quantize feature vectors and sort lexicographically in O(N log N).
-5. Compare each block to its next W sorted neighbors and accumulate canonical
-   shift vectors (dy, dx) in a Hough vote table.
-6. Verify top shift peaks with sub-stride {-1, 0, +1}^2 RGB MAD + zero-mean patch
-   NCC, then refine each surviving shift with dense warped RGB+NCC localization.
-7. Flag natural repetitive textures when many distinct shifts cover a wide area.
+Quy trình:
+1. Trích các khối sáng 8x8 chồng lấp trên lưới bước nhảy stride=2.
+2. Loại bỏ khối phẳng VÀ khối chuyển sắc mượt (trời/bokeh) bằng cả phương sai lẫn
+   năng lượng đạo hàm bậc hai Laplacian (gradient tuyến tính có Laplacian == 0).
+3. Tính 2D DCT trực chuẩn (C @ B @ C.T), giữ 16 hệ số tần số thấp theo thứ tự zigzag
+   kèm giá trị RGB trung bình của mỗi khối.
+4. Lượng tử hóa vector đặc trưng và sắp xếp từ điển trong O(N log N).
+5. So sánh mỗi khối với W láng giềng kế tiếp sau sắp xếp và bỏ phiếu vector dịch chuyển
+   chuẩn hóa (dy, dx) trong bảng Hough.
+6. Kiểm chứng các đỉnh dịch chuyển mạnh nhất bằng RGB MAD + patch NCC với tinh chỉnh
+   bước phụ {-1, 0, +1}^2, rồi định vị sắc nét bằng warped RGB+NCC dày đặc.
+7. Giảm điểm nếu phát hiện mẫu lặp tự nhiên (nhiều vector dịch chuyển phủ diện tích rộng).
 """
 
 import numpy as np
@@ -29,12 +29,12 @@ from .common import (
 
 BLOCK_SIZE = 8
 NUM_COEFFS = 16
-# About 8 MiB per float64 stack of 8x8 windows; process at least one complete grid row.
+# Khoảng 8 MiB cho mỗi lô float64 các cửa sổ 8x8; xử lý tối thiểu trọn 1 hàng lưới để tiết kiệm RAM.
 _BLOCKS_PER_BATCH = 16_384
 
 
 def dct_matrix(n: int = BLOCK_SIZE) -> np.ndarray:
-    """Orthonormal n x n DCT-II matrix: C[u, x] = a(u) cos((2x + 1) u pi / (2n))."""
+    """Tạo ma trận DCT-II trực chuẩn kích thước n x n: C[u, x] = a(u) * cos((2x + 1) * u * pi / (2n))."""
     u = np.arange(n, dtype=np.float64)[:, None]
     x = np.arange(n, dtype=np.float64)[None, :]
     scale = np.where(u == 0, np.sqrt(1.0 / n), np.sqrt(2.0 / n))
@@ -42,7 +42,7 @@ def dct_matrix(n: int = BLOCK_SIZE) -> np.ndarray:
 
 
 def zigzag_indices(n: int = BLOCK_SIZE, k: int = NUM_COEFFS) -> tuple[np.ndarray, np.ndarray]:
-    """First k (row, col) coordinates in JPEG zigzag order (low -> high frequency)."""
+    """Trả về k tọa độ (hàng, cột) đầu tiên theo thứ tự quét zigzag JPEG (tần số thấp -> cao)."""
     coords: list[tuple[int, int]] = []
     for diag in range(2 * n - 1):
         r0 = max(0, diag - n + 1)
@@ -66,7 +66,7 @@ def extract_dct_features(
     min_variance: float = 35.0,
     min_lap: float = 2.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]:
-    """Extract low-frequency 8x8 DCT + mean RGB vectors for textured blocks on a strided grid."""
+    """Trích 16 hệ số DCT 8x8 tần số thấp, bản lượng tử hóa và RGB trung bình cho các khối có kết cấu."""
     smooth_luma = gaussian_blur(luma, sigma=0.7)
     windows = sliding_window_view(smooth_luma, (BLOCK_SIZE, BLOCK_SIZE))[::stride, ::stride]
     gh, gw = windows.shape[:2]
@@ -75,8 +75,7 @@ def extract_dct_features(
     xs_c = slice(half, half + gw * stride, stride)
     lap_grid = lap_e[ys_c, xs_c]
 
-    # Count first: allocate the outputs once even when almost every block is textured.
-    # Copy only this strip so var reduces contiguous 8x8 blocks as in the full-grid version.
+    # Đếm trước số khối đạt ngưỡng theo từng dải hàng để chỉ cấp phát bộ nhớ một lần.
     rows = max(1, _BLOCKS_PER_BATCH // gw)
     starts = range(0, gh, rows)
     active = np.empty((gh, gw), dtype=bool)
@@ -89,7 +88,7 @@ def extract_dct_features(
     if n < 2:
         n = 0
     features = np.empty((n, NUM_COEFFS), dtype=np.float64)
-    quantized = np.empty((n, NUM_COEFFS), dtype=np.int32, order="F")  # contiguous lexsort keys
+    quantized = np.empty((n, NUM_COEFFS), dtype=np.int32, order="F")  # Bố trí cột liên tiếp cho lexsort.
     coords = np.empty((n, 2), dtype=np.int32)
     block_rgb = np.empty((n, 3), dtype=np.float64)
     if not n:
@@ -119,7 +118,7 @@ def extract_dct_features(
 
 
 def _patch_ncc(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Zero-mean Normalized Cross-Correlation per block pair over (4, 4, 3) RGB samples."""
+    """Tính Zero-mean NCC cho từng cặp mảng mẫu RGB (4, 4, 3) để kiểm chứng tương đồng cục bộ."""
     af = a.reshape(a.shape[0], -1)
     bf = b.reshape(b.shape[0], -1)
     a0 = af - af.mean(axis=1, keepdims=True)
@@ -132,9 +131,9 @@ def _patch_ncc(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def _neighbor_votes(
     features, rgb_means, coords, grid, window, max_feat_sq, max_rgb_diff, min_dist_grid_sq,
 ):
-    """Compare sorted neighbors in bounded slices. Keep their indices, not duplicate coordinates."""
+    """So sánh các khối láng giềng sau lexsort theo từng lô và tích lũy phiếu bầu Hough cho vector dịch chuyển."""
     gh, gw = grid
-    # The signed horizontal bin lies in [-gw//2, gw//2] (canonical dy is nonnegative).
+    # Bin ngang có dấu nằm trong [-gw//2, gw//2] (vì dy chuẩn hóa luôn không âm).
     span = 2 * (gw // 2) + 1
     counts = np.zeros((gh // 2 + 1) * span, dtype=np.intp)
     candidates = []
@@ -164,7 +163,7 @@ def _neighbor_votes(
 
 
 def _sample_shift_pairs(candidates, coords, key, count):
-    """Gather only the original [::step] sample for a winning bin, in neighbor visit order."""
+    """Lấy mẫu tối đa ~4000 cặp tọa độ (pa, pb) chuẩn hóa thuộc một bin dịch chuyển thắng cuộc."""
     step = max(1, count // 4000)
     pa = np.empty(((count + step - 1) // step, 2), dtype=coords.dtype)
     pb = np.empty_like(pa)
@@ -198,7 +197,7 @@ def block_dct_detect(
     min_spatial_px: float = 20.0,
     min_shift_pairs: int = 10,
 ) -> Evidence:
-    """Detect translated copy-move regions via sorted 8x8 DCT + zero-mean NCC verification."""
+    """Phát hiện vùng copy-move tịnh tiến bằng sắp xếp Block-DCT 8x8, bỏ phiếu Hough và kiểm chứng NCC."""
     h, w = rgb.shape[:2]
     if min(h, w) < BLOCK_SIZE * 4:
         return Evidence(score=None, heatmap=None, status="too_small")
@@ -250,7 +249,7 @@ def block_dct_detect(
             repetitive_pattern_suspected=False,
         )
 
-    # Verify top candidate shifts using sub-stride {-1,0,+1}^2 RGB MAD AND zero-mean NCC.
+    # Kiểm chứng tối đa 12 đỉnh dịch chuyển mạnh nhất bằng RGB MAD và zero-mean NCC với bước phụ {-1, 0, +1}^2.
     strong_order = strong_idx[np.argsort(counts[strong_idx])[::-1]]
     oy, ox = np.mgrid[0:BLOCK_SIZE:2, 0:BLOCK_SIZE:2]
 
@@ -264,7 +263,7 @@ def block_dct_detect(
         by0 = pb_chk[:, 0:1, None] * stride + oy[None, :, :]
         bx0 = pb_chk[:, 1:2, None] * stride + ox[None, :, :]
 
-        # Pick the single sub-stride offset (dy_sub, dx_sub) with the highest verified count.
+        # Chọn độ lệch bước phụ (dy_sub, dx_sub) duy nhất cho số cặp đạt ngưỡng lớn nhất.
         best_good = np.zeros(pa_chk.shape[0], dtype=bool)
         best_sub = (0, 0)
         for dy_sub in (-1, 0, 1):
@@ -303,8 +302,8 @@ def block_dct_detect(
     verified_clusters.sort(key=lambda item: item[0], reverse=True)
     strong_shift_count = len(verified_clusters)
 
-    # Dense shifted RGB+NCC confirmation on top 3 shifts produces pixel-sharp object masks
-    # and eliminates residual smooth-background coincidences.
+    # Kiểm chứng dày đặc bằng warped RGB+NCC trên top 3 vector dịch chuyển để tạo mặt nạ sắc nét
+    # và loại bỏ các cặp trùng ngẫu nhiên trên nền mượt.
     heatmap = np.zeros((h, w), dtype=np.float64)
     total_confirmed = 0
     best_shift_px = None

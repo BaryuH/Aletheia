@@ -1,8 +1,8 @@
-"""Shared pure-NumPy image primitives for copy-move and sensor-noise forensics.
+"""Các hàm xử lý ảnh thuần NumPy dùng chung cho phát hiện copy-move và nhiễu cảm biến.
 
-Every helper here is intentionally written from scratch with NumPy so each step
-(filtering, box statistics, resizing, connected components) is transparent and
-reproducible without external vision libraries.
+Mọi hàm ở đây đều tự cài đặt từ đầu (scratch) bằng NumPy để từng bước
+(lọc Gaussian, trung bình hộp, biến đổi hình học, thành phần liên thông) minh bạch
+và dễ tái lập mà không phụ thuộc thư viện thị giác máy tính ngoài.
 """
 
 from math import ceil
@@ -12,21 +12,22 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 
 class Evidence:
-    """Output of one forensic sub-method: image score, HxW heatmap in [0, 1], and notes."""
+    """Kết quả đầu ra của một phương pháp con: điểm ảnh, bản đồ nhiệt HxW trong [0, 1] và thông tin phụ."""
 
     def __init__(self, score: float | None = None, heatmap: np.ndarray | None = None, **details):
+        """Khởi tạo đối tượng Evidence lưu điểm nghi ngờ, heatmap và các thông số chẩn đoán."""
         self.score = score
         self.heatmap = heatmap
         self.details = details
 
 # Đổi hệ màu BT.601
 def to_luma(rgb: np.ndarray) -> np.ndarray:
-    """BT.601 luminance channel Y in [0, 255] as float64."""
+    """Chuyển ảnh RGB sang kênh độ sáng Y theo chuẩn BT.601 trong [0, 255] kiểu float64."""
     arr = rgb.astype(np.float64, copy=False)
     return 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
 
 def to_ycbcr(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """BT.601 Y, Cb, Cr channels as float64 (Cb/Cr centered around 0)."""
+    """Chuyển ảnh RGB sang 3 kênh Y, Cb, Cr chuẩn BT.601 kiểu float64 (Cb/Cr có tâm quanh 0)."""
     arr = rgb.astype(np.float64, copy=False)
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
     y = 0.299 * r + 0.587 * g + 0.114 * b
@@ -36,7 +37,7 @@ def to_ycbcr(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 # Gaussian tách 1D
 def gaussian_kernel1d(sigma: float) -> np.ndarray:
-    """Normalized 1D Gaussian kernel truncated at 3*sigma."""
+    """Tạo nhân lọc Gaussian 1D đã chuẩn hóa tổng bằng 1, cắt cụt tại bán kính 3*sigma."""
     if sigma <= 0:
         return np.array([1.0], dtype=np.float64)
     radius = max(1, int(ceil(3.0 * sigma)))
@@ -46,7 +47,7 @@ def gaussian_kernel1d(sigma: float) -> np.ndarray:
 
 
 def convolve1d_reflect(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.ndarray:
-    """Separable 1D convolution with reflection padding, vectorized via strided views."""
+    """Tích chập 1D dọc theo một trục với biên phản xạ (reflect), vector hóa bằng sliding_window_view."""
     k = np.asarray(kernel, dtype=np.float64)
     if k.size == 1:
         return arr * k[0]
@@ -56,12 +57,12 @@ def convolve1d_reflect(arr: np.ndarray, kernel: np.ndarray, axis: int) -> np.nda
     pad_width[axis] = (pad_left, pad_right)
     padded = np.pad(arr, pad_width, mode="reflect")
     windows = sliding_window_view(padded, k.size, axis=axis)
-    # Reverse kernel for true mathematical convolution (symmetric kernels are identical).
+    # Đảo ngược nhân lọc để đúng phép tích chập toán học (nhân đối xứng cho kết quả giống nhau).
     return np.tensordot(windows, k[::-1], axes=([-1], [0]))
 
 
 def gaussian_blur(img: np.ndarray, sigma: float) -> np.ndarray:
-    """Separable 2D Gaussian blur on a 2D float array."""
+    """Làm mờ Gaussian 2D tách hai lượt 1D (theo hàng rồi theo cột) trên mảng float 2D."""
     if sigma <= 1e-6:
         return img.astype(np.float64, copy=True)
     k = gaussian_kernel1d(sigma)
@@ -69,13 +70,13 @@ def gaussian_blur(img: np.ndarray, sigma: float) -> np.ndarray:
 
 # Box mean 𝑂(𝐻𝑊)
 def box_mean(img: np.ndarray, radius: int) -> np.ndarray:
-    """Exact O(H*W) 2D box average of window (2*radius+1)^2 using a summed-area table."""
+    """Tính trung bình hộp 2D cửa sổ (2*radius+1)^2 độ phức tạp O(H*W) bằng ảnh tích phân (SAT)."""
     arr = img.astype(np.float64, copy=False)
     if radius <= 0:
         return arr.copy()
     h, w = arr.shape
     padded = np.pad(arr, radius, mode="edge")
-    # Prepend a row and column of zeros so every rectangle sum is 4 array lookups.
+    # Thêm 1 hàng và 1 cột số 0 ở đầu để mọi tổng hình chữ nhật chỉ cần 4 phép tra cứu.
     sat = np.zeros((padded.shape[0] + 1, padded.shape[1] + 1), dtype=np.float64)
     np.cumsum(np.cumsum(padded, axis=0), axis=1, out=sat[1:, 1:])
     size = 2 * radius + 1
@@ -84,14 +85,14 @@ def box_mean(img: np.ndarray, radius: int) -> np.ndarray:
 
 
 def dilate_binary(mask: np.ndarray, radius: int) -> np.ndarray:
-    """Square morphological dilation of a 2D boolean mask."""
+    """Giãn nở hình thái (dilation) hình vuông bán kính radius cho mặt nạ nhị phân 2D."""
     if radius <= 0 or not mask.any():
         return mask.astype(bool, copy=True)
     return box_mean(mask.astype(np.float64), radius) > 0.0
 
 # Năng lượng Laplacian
 def laplacian_energy(luma: np.ndarray, radius: int = 3) -> np.ndarray:
-    """Local mean |Laplacian| of luminance; vanishes on linear sky/bokeh gradients."""
+    """Tính trung bình cục bộ |Laplacian| của kênh sáng; triệt tiêu trên nền gradient tuyến tính (trời, bokeh)."""
     lap = np.zeros_like(luma, dtype=np.float64)
     lap[1:-1, 1:-1] = (
         luma[:-2, 1:-1] + luma[2:, 1:-1] + luma[1:-1, :-2] + luma[1:-1, 2:] - 4.0 * luma[1:-1, 1:-1]
@@ -100,7 +101,7 @@ def laplacian_energy(luma: np.ndarray, radius: int = 3) -> np.ndarray:
 
 # Kiểm chứng Warped RGB+NCC
 def warp_bilinear(img: np.ndarray, T: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Warp a 2D or HxWxC float array by sampling img(T(x, y)); returns (warped, valid_mask)."""
+    """Biến hình (warp) ảnh 2D hoặc HxWxC bằng nội suy song tuyến tại T(x, y); trả về (ảnh_warp, mặt_nạ_hợp_lệ)."""
     h, w = img.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
     tx = T[0, 0] * xx + T[0, 1] * yy + T[0, 2]
@@ -125,7 +126,7 @@ def warp_bilinear(img: np.ndarray, T: np.ndarray) -> tuple[np.ndarray, np.ndarra
 
 
 def local_ncc(img_a: np.ndarray, img_b: np.ndarray, radius: int = 5) -> tuple[np.ndarray, np.ndarray]:
-    """Exact local zero-mean Normalized Cross-Correlation via O(H*W) box filters."""
+    """Tính tương quan chéo chuẩn hóa trừ trung bình (Zero-mean NCC) cục bộ O(H*W) và phương sai nhỏ nhất."""
     ma = box_mean(img_a, radius)
     mb = box_mean(img_b, radius)
     va = np.maximum(box_mean(img_a * img_a, radius) - ma * ma, 0.0)
@@ -136,7 +137,7 @@ def local_ncc(img_a: np.ndarray, img_b: np.ndarray, radius: int = 5) -> tuple[np
 
 
 def keep_seeded_components(mask: np.ndarray, seed_pts_xy: np.ndarray, seed_radius: int = 10) -> np.ndarray:
-    """Keep only 8-connected components of mask touching at least one (x, y) seed point."""
+    """Chỉ giữ lại các thành phần liên thông 8 hướng trong mask có chạm ít nhất một điểm hạt giống (x, y)."""
     h, w = mask.shape
     seed_mask = np.zeros((h, w), dtype=bool)
     for x, y in seed_pts_xy:
@@ -163,7 +164,7 @@ def keep_seeded_components(mask: np.ndarray, seed_pts_xy: np.ndarray, seed_radiu
 
 
 def invert_affine(T: np.ndarray) -> np.ndarray | None:
-    """Invert a 2x3 affine matrix; returns None if singular."""
+    """Nghịch đảo ma trận affine 2x3; trả về None nếu phần tuyến tính suy biến (det gần 0)."""
     A = T[:, :2]
     if abs(float(np.linalg.det(A))) < 1e-9:
         return None
@@ -186,9 +187,10 @@ def verify_affine_pair_ncc(
     min_comp_area: int = 48,
     seed_radius: int = 12,
 ) -> tuple[np.ndarray, int]:
-    """Verify an affine copy-move hypothesis using warped zero-mean NCC + RGB MAD + Laplacian gate.
+    """Kiểm chứng giả thuyết copy-move affine bằng warped zero-mean NCC + RGB MAD + cổng Laplacian hai chiều.
 
-    Returns (pair_heatmap [H, W] float64 in [0, 1], total_confirmed_pixels).
+    Áp dụng cả chiều thuận T (từ hạt giống nguồn) và chiều nghịch T_inv (từ hạt giống đích) để đánh dấu
+    cả vùng gốc lẫn vùng dán. Trả về (heatmap [H, W] float64 trong [0, 1], tổng số pixel được xác nhận).
     """
     h, w = luma.shape
     T_inv = invert_affine(T)
@@ -223,7 +225,7 @@ def verify_affine_pair_ncc(
 
 # Chuẩn hóa bền (robust_z, squash)
 def robust_z(values: np.ndarray) -> np.ndarray:
-    """(x - median) / (1.4826 * MAD); immune to small manipulated outlier regions."""
+    """Tính z-score bền vững (x - median) / (1.4826 * MAD); không bị kéo lệch bởi vùng chỉnh sửa nhỏ."""
     med = float(np.median(values))
     scale = 1.4826 * float(np.median(np.abs(values - med)))
     if scale <= 1e-12:
@@ -232,13 +234,13 @@ def robust_z(values: np.ndarray) -> np.ndarray:
 
 
 def squash(value: np.ndarray | float, half: float = 3.0) -> np.ndarray | float:
-    """Monotonic map [0, +inf) -> [0, 1) with squash(half) = 0.5; negatives clamp to 0."""
+    """Ánh xạ đơn điệu [0, +inf) -> [0, 1) với squash(half) = 0.5; giá trị âm bị kẹp về 0."""
     pos = np.maximum(value, 0.0)
     return pos / (pos + half)
 
 
 def upsample_bilinear(grid: np.ndarray, out_shape: tuple[int, int]) -> np.ndarray:
-    """Bilinear resize of a 2D array to exact (H, W) float32 clipped to [0, 1]."""
+    """Phóng to mảng 2D về đúng kích thước (H, W) kiểu float32 bằng nội suy song tuyến, kẹp trong [0, 1]."""
     gh, gw = grid.shape
     oh, ow = out_shape
     if (gh, gw) == (oh, ow):
@@ -258,9 +260,9 @@ def upsample_bilinear(grid: np.ndarray, out_shape: tuple[int, int]) -> np.ndarra
 
 
 def filter_small_components(mask: np.ndarray, min_area: int) -> tuple[np.ndarray, int]:
-    """Keep only 8-connected components with at least min_area True cells.
+    """Lọc bỏ các thành phần liên thông 8 hướng có diện tích nhỏ hơn min_area pixel.
 
-    Returns (filtered_mask, num_kept_components). Runs only over True coordinates.
+    Trả về (mặt_nạ_sau_lọc, số_thành_phần_giữ_lại). Chỉ duyệt qua các tọa độ True để tối ưu tốc độ.
     """
     if min_area <= 1 or not mask.any():
         count = 1 if mask.any() else 0

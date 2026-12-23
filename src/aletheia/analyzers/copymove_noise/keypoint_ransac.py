@@ -1,17 +1,16 @@
-"""Keypoint (scratch SIFT) + g2NN + Similarity/Affine RANSAC copy-move detection.
+"""Phát hiện copy-move bằng điểm đặc trưng (SIFT tự cài) + g2NN + Similarity/Affine RANSAC.
 
-Follows Lowe (2004) + Amerini et al. (2011) + RootSIFT (Arandjelovic 2012) entirely
-in pure NumPy so every stage is inspectable:
-1. Gaussian & Difference-of-Gaussians (DoG) scale-space pyramid (scale invariance).
-2. 3x3x3 scale-space extrema + contrast filter + 2x2 Hessian edge rejection +
-   8x8 spatial bucketing (prevents busy foliage from starving low-contrast objects).
-3. Dominant + secondary (>= 0.8*peak) gradient orientations (rotation invariance).
-4. Rotated 4x4x8 = 128-D SIFT descriptor with 0.2 clipping and RootSIFT L1-sqrt norm.
-5. Generalized 2-Nearest-Neighbor (g2NN) self-matching with spatial exclusion.
-6. Iterative 2-pair Similarity RANSAC (translation, rotation, scaling, reflection)
-   refined by 6-DOF Affine least squares on all inliers.
-7. Dense warped zero-mean NCC + RGB MAD + Laplacian texture verification anchored
-   at RANSAC inliers to reject accidental background matches and produce sharp masks.
+Cài đặt hoàn toàn bằng NumPy theo Lowe (2004) + Amerini et al. (2011) + RootSIFT (Arandjelovic 2012):
+1. Xây dựng kim tự tháp Gaussian và Difference-of-Gaussians (DoG) để bất biến tỉ lệ.
+2. Tìm cực trị 3x3x3 trong không gian tỉ lệ + lọc tương phản + loại điểm trên cạnh bằng Hessian 2x2 +
+   chia lưới không gian 8x8 (tránh nền lá/chi tiết dày chiếm hết suất điểm của vật thể ít tương phản).
+3. Gán hướng chính và hướng phụ (>= 0.8 * đỉnh) theo biểu đồ gradient để bất biến xoay.
+4. Tính mô tả SIFT 4x4x8 = 128 chiều theo hướng xoay, cắt ngưỡng 0.2 và chuẩn hóa RootSIFT (căn bậc hai L1).
+5. Tự ghép cặp điểm bằng g2NN (Generalized 2-Nearest-Neighbor) có loại trừ lân cận không gian.
+6. Chạy Similarity RANSAC lặp (2 cặp điểm: tịnh tiến, xoay, co giãn, lật gương) rồi tinh chỉnh bằng
+   Affine 6-DOF bình phương tối thiểu trên tập inlier.
+7. Kiểm chứng dày đặc bằng warped zero-mean NCC + RGB MAD + Laplacian neo tại các inlier RANSAC
+   để loại cặp trùng ngẫu nhiên trên nền và tạo mặt nạ sắc nét.
 """
 
 from math import atan2, degrees, hypot
@@ -35,7 +34,7 @@ def build_dog_pyramid(
     scales_per_octave: int = 3,
     sigma0: float = 1.6,
 ) -> tuple[list[list[np.ndarray]], list[list[np.ndarray]]]:
-    """Build Gaussian and DoG pyramids; luma_unit is float64 in [0, 1]."""
+    """Xây dựng kim tự tháp Gaussian và hiệu DoG đa tầng tỉ lệ; đầu vào luma_unit là float64 trong [0, 1]."""
     k = 2.0 ** (1.0 / scales_per_octave)
     sigmas = [sigma0 * (k ** i) for i in range(scales_per_octave + 3)]
     deltas = [0.0] + [float(np.sqrt(max(sigmas[i] ** 2 - sigmas[i - 1] ** 2, 1e-6)))
@@ -70,7 +69,7 @@ def detect_keypoints(
     per_cell_cap: int = 30,
     max_keypoints: int = 1600,
 ) -> list[tuple[int, int, int, int, float, float]]:
-    """Find 3x3x3 DoG extrema with Hessian edge rejection and 8x8 spatial bucketing."""
+    """Tìm cực trị DoG trong lân cận 3x3x3, loại điểm cạnh bằng Hessian 2x2 và phân bổ đều theo lưới 8x8."""
     k = 2.0 ** (1.0 / scales_per_octave)
     edge_limit = ((edge_ratio + 1.0) ** 2) / edge_ratio
     h_img, w_img = img_shape
@@ -102,7 +101,7 @@ def detect_keypoints(
             if not np.any(extrema):
                 continue
 
-            # 2x2 Hessian edge rejection (Lowe 2004).
+            # Loại điểm nằm dọc cạnh phẳng bằng tỉ lệ vết/định thức ma trận Hessian 2x2 (Lowe 2004).
             dxx = curr_l[1:-1, 2:] + curr_l[1:-1, :-2] - 2.0 * center
             dyy = curr_l[2:, 1:-1] + curr_l[:-2, 1:-1] - 2.0 * center
             dxy = 0.25 * (curr_l[2:, 2:] - curr_l[2:, :-2] - curr_l[:-2, 2:] + curr_l[:-2, :-2])
@@ -122,8 +121,8 @@ def detect_keypoints(
                         (float(abs(curr_l[py, px])), oct_idx, s, py, px, sigma_oct)
                     )
 
-    # Spatial bucketing keeps top per_cell_cap keypoints in every 8x8 cell so busy textures
-    # do not starve medium-contrast copied objects.
+    # Phân bổ không gian giữ tối đa per_cell_cap điểm mạnh nhất mỗi ô 8x8 để vùng nhiều kết cấu
+    # không chiếm hết suất điểm của vật thể copy-move có độ tương phản vừa phải.
     balanced: list[tuple[float, int, int, int, int, float]] = []
     for cell_items in buckets.values():
         cell_items.sort(key=lambda item: item[0], reverse=True)
@@ -133,7 +132,7 @@ def detect_keypoints(
 
 
 def _precompute_gradients(gauss_pyr: list[list[np.ndarray]]) -> list[list[tuple[np.ndarray, np.ndarray]]]:
-    """Compute central-difference gradient magnitude and orientation per Gaussian layer."""
+    """Tính trước độ lớn và góc gradient bằng sai phân trung tâm cho mọi tầng trong kim tự tháp Gaussian."""
     grads: list[list[tuple[np.ndarray, np.ndarray]]] = []
     for octave in gauss_pyr:
         oct_g: list[tuple[np.ndarray, np.ndarray]] = []
@@ -153,7 +152,7 @@ def compute_sift_features(
     *,
     max_total_descriptors: int = 1800,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Assign dominant (+ secondary >= 0.8*peak) orientations and 128-D RootSIFT descriptors."""
+    """Gán hướng chủ đạo (và hướng phụ >= 0.8*đỉnh) rồi trích vector mô tả RootSIFT 128 chiều bất biến xoay."""
     if not raw_keypoints:
         return np.empty((0, 4), dtype=np.float64), np.empty((0, 128), dtype=np.float32)
 
@@ -174,7 +173,7 @@ def compute_sift_features(
         mag_img, ang_img = grads[oct_idx][s]
         h_o, w_o = mag_img.shape
 
-        # 1. Orientation histogram (36 bins, circularly smoothed) with secondary peaks >= 0.8*max.
+        # 1. Biểu đồ hướng 36 bin (làm mượt vòng tròn) kèm hướng phụ đạt >= 80% đỉnh chính.
         o_rad = max(3, int(round(3.0 * 1.5 * sigma_oct)))
         y0, y1 = max(0, py - o_rad), min(h_o, py + o_rad + 1)
         x0, x1 = max(0, px - o_rad), min(w_o, px + o_rad + 1)
@@ -191,7 +190,7 @@ def compute_sift_features(
 
         peak_bin = int(np.argmax(hist))
         orient_bins = [peak_bin]
-        # Lowe (2004): emit one secondary orientation if a distinct local peak reaches >= 80% of max.
+        # Theo Lowe (2004): sinh thêm 1 hướng phụ nếu có cực đại tách biệt đạt >= 80% giá trị đỉnh.
         sec_thresh = 0.80 * peak_val
         for b in range(36):
             circ_dist = min((b - peak_bin) % 36, (peak_bin - b) % 36)
@@ -264,7 +263,7 @@ def match_g2nn(
     min_spatial_px: float = 20.0,
     max_copies: int = 5,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Amerini et al. (2011) generalized 2-NN self-matching with spatial exclusion."""
+    """Tự ghép cặp điểm đặc trưng theo thuật toán g2NN (Amerini et al., 2011) hỗ trợ nhiều bản sao."""
     n = descriptors.shape[0]
     if n < 6:
         return np.empty((0, 2), dtype=np.float64), np.empty((0, 2), dtype=np.float64)
@@ -319,7 +318,7 @@ def match_g2nn(
 
 
 def _fit_similarity(p1: np.ndarray, p2: np.ndarray, q1: np.ndarray, q2: np.ndarray, reflect: bool = False) -> np.ndarray | None:
-    """Closed-form 4-DOF Similarity (or reflected Similarity) from 2 point pairs."""
+    """Tính nghiệm đóng phép biến đổi đồng dạng 4-DOF (hoặc có lật gương) từ 2 cặp điểm tương ứng."""
     dp = p2 - p1
     dq = q2 - q1
     len_p = hypot(dp[0], dp[1])
@@ -338,7 +337,7 @@ def _fit_similarity(p1: np.ndarray, p2: np.ndarray, q1: np.ndarray, q2: np.ndarr
 
 
 def _fit_affine_ols(src: np.ndarray, dst: np.ndarray) -> np.ndarray | None:
-    """6-DOF Affine least squares fit mapping src [N, 2] -> dst [N, 2]."""
+    """Ước lượng bình phương tối thiểu (OLS) phép biến đổi affine 6-DOF ánh xạ src [N, 2] -> dst [N, 2]."""
     if src.shape[0] < 3:
         return None
     design = np.column_stack((src, np.ones(src.shape[0], dtype=np.float64)))
@@ -349,11 +348,12 @@ def _fit_affine_ols(src: np.ndarray, dst: np.ndarray) -> np.ndarray | None:
 
 
 def _apply_affine(T: np.ndarray, pts: np.ndarray) -> np.ndarray:
+    """Áp dụng ma trận affine 2x3 lên tập điểm tọa độ pts [N, 2]."""
     return pts @ T[:, :2].T + T[:, 2]
 
 
 def _transform_valid(T: np.ndarray, src_in: np.ndarray, dst_in: np.ndarray, min_spatial_px: float) -> bool:
-    """Reject near-identity, degenerate, or wildly scaled affine transforms."""
+    """Kiểm tra tính hợp lệ hình học: loại phép biến đổi suy biến, cộng tuyến, phóng đại cực đoan hoặc dịch chuyển quá nhỏ."""
     det = float(np.linalg.det(T[:, :2]))
     if not (0.12 <= abs(det) <= 8.0):
         return False
@@ -378,7 +378,7 @@ def ransac_verify(
     max_models: int = 3,
     seed: int = 0,
 ) -> list[dict]:
-    """Iterative Similarity->Affine RANSAC supporting multiple copied regions."""
+    """Chạy Similarity RANSAC lặp và tinh chỉnh Affine OLS để tìm nhiều mô hình biến đổi copy-move."""
     rng = np.random.default_rng(seed)
     remaining = np.ones(pts_src.shape[0], dtype=bool)
     models: list[dict] = []
@@ -464,7 +464,7 @@ def keypoint_ransac_detect(
     min_ncc_pixels: int = 140,
     seed: int = 0,
 ) -> Evidence:
-    """Detect translated, rotated, or scaled copy-move via scratch SIFT + g2NN + RANSAC + RGB NCC."""
+    """Phát hiện copy-move tịnh tiến, xoay hoặc co giãn bằng SIFT tự cài + g2NN + RANSAC + warped RGB NCC."""
     h, w = rgb.shape[:2]
     if min(h, w) < 64:
         return Evidence(score=None, heatmap=None, status="too_small")
