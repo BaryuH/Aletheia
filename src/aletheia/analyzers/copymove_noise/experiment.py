@@ -1,19 +1,19 @@
-"""Stage CoMoFoD splits from CSV manifest and benchmark copymove_noise variants.
+"""Chuẩn bị tập dữ liệu CoMoFoD theo tệp phân chia CSV và chạy thực nghiệm các biến thể copymove_noise.
 
-Usage:
-1) Stage raw CoMoFoD_small_v2 files strictly by data/splits/comofod.csv (raw copy, no re-encode):
+Cách dùng:
+1) Chuẩn bị tệp CoMoFoD_small_v2 gốc theo đúng data/splits/comofod.csv (chép nguyên bản, không mã hóa lại):
    python -m aletheia.analyzers.copymove_noise.experiment \
        --stage-from /path/to/CoMoFoD_small_v2 \
        --manifest data/splits/comofod.csv \
        --stage-root data/raw
 
-2) Run all methods on validation (verifying exact CSV IDs) and export locked YAML thresholds:
+2) Chạy toàn bộ phương pháp trên tập validation (kiểm tra khớp 100% ID trong CSV) và xuất file YAML khóa ngưỡng:
    python -m aletheia.analyzers.copymove_noise.experiment \
        --dataset comofod --data-root data/raw/validation \
        --manifest data/splits/comofod.csv --split validation \
        --include-combined --select-thresholds --require-clean --output-dir outputs/validation
 
-3) Run one locked variant on test (verifying exact CSV IDs, never tuning on test):
+3) Chạy một biến thể đã khóa ngưỡng trên tập test (kiểm tra khớp ID CSV, không chỉnh ngưỡng trên test):
    python -m aletheia.analyzers.copymove_noise.experiment \
        --dataset comofod --data-root data/raw/test \
        --manifest data/splits/comofod.csv --split test \
@@ -57,7 +57,7 @@ DEFAULT_VARIANTS = ("cm_block_dct", "cm_patchmatch", "cm_keypoint_ransac", "cm_d
 
 
 def load_manifest_ids(manifest_path: Path, split: str) -> list[str]:
-    """Read exact sample_id rows for one split ('train', 'validation', 'test') from CSV."""
+    """Đọc chính xác danh sách sample_id thuộc một tập ('train', 'validation', 'test') từ tệp CSV."""
     with manifest_path.open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
         if not reader.fieldnames or not {"sample_id", "split"}.issubset(reader.fieldnames):
@@ -69,7 +69,7 @@ def load_manifest_ids(manifest_path: Path, split: str) -> list[str]:
 
 
 def verify_dataset_ids(dataset: BaseDataset, manifest_path: Path, split: str) -> list[str]:
-    """Fail fast if staged dataset IDs differ from the frozen CSV manifest."""
+    """Dừng ngay nếu danh sách ID đã chuẩn bị sai khác so với tệp phân chia CSV cố định."""
     expected = set(load_manifest_ids(manifest_path, split))
     actual_list = [sample.sample_id for sample in dataset]
     actual = set(actual_list)
@@ -86,10 +86,10 @@ def verify_dataset_ids(dataset: BaseDataset, manifest_path: Path, split: str) ->
 
 
 def stage_comofod_from_manifest(source_dir: Path, manifest_path: Path, stage_root: Path) -> dict[str, int]:
-    """Copy CoMoFoD _O/_F images and matching _B masks verbatim into <stage_root>/<split>/comofod/."""
+    """Chép nguyên bản ảnh CoMoFoD _O/_F và mặt nạ _B tương ứng vào <stage_root>/<split>/comofod/ theo đúng CSV."""
     if not source_dir.is_dir():
         raise ValueError(f"source directory not found: {source_dir}")
-    # Index raw files case-insensitively by filename (recursive in case archive unpacked nested dirs).
+    # Lập chỉ mục tên tệp không phân biệt hoa thường (duyệt đệ quy phòng trường hợp giải nén lồng thư mục).
     index: dict[str, Path] = {}
     for path in source_dir.rglob("*"):
         if path.is_file():
@@ -119,9 +119,9 @@ def stage_comofod_from_manifest(source_dir: Path, manifest_path: Path, stage_roo
         shutil.copy2(src, dst_dir / rel_name)
         counts[split] = counts.get(split, 0) + 1
 
-        # Stage matching _B binary mask for every _F forged image if present in source.
-        # CoMoFoD_small_v2 stores _B masks as RGB/RGBA (white=255 edited, black=0 background),
-        # while Aletheia's load_mask strictly requires single-channel grayscale ("L").
+        # Chuẩn bị mặt nạ nhị phân _B đi kèm mỗi ảnh giả _F nếu có trong thư mục nguồn.
+        # CoMoFoD_small_v2 lưu mặt nạ _B dạng RGB/RGBA (trắng=255 là vùng sửa, đen=0 là nền),
+        # trong khi load_mask của Aletheia yêu cầu ảnh xám 1 kênh ("L").
         stem, sep, role = Path(rel_name).stem.rpartition("_")
         if sep and role.upper() == "F":
             for ext in (".png", ".bmp", ".tif", ".tiff", ".pgm"):
@@ -149,15 +149,17 @@ def stage_comofod_from_manifest(source_dir: Path, manifest_path: Path, stage_roo
 
 
 class Tracked(BaseDataset):
-    """Yields every n-th sample and exposes the active sample to Recorder analyzers."""
+    """Lớp bọc dataset: duyệt mỗi mẫu thứ n và lưu mẫu hiện tại để các Recorder ghi nhận đúng sample_id."""
 
     def __init__(self, dataset: BaseDataset, every: int = 1):
+        """Khởi tạo bộ bọc dataset với bước nhảy lấy mẫu `every`."""
         self.dataset = dataset
         self.every = every
         self.current = None
         self.samples = []
 
     def __iter__(self):
+        """Duyệt từng mẫu theo bước `every`, cập nhật `self.current` và danh sách mẫu đã chạy."""
         self.samples = []
         for idx, sample in enumerate(self.dataset):
             if idx % self.every == 0:
@@ -167,7 +169,7 @@ class Tracked(BaseDataset):
 
 
 class Recorder(BaseForensicAnalyzer):
-    """Wraps CopyMoveNoiseAnalyzer to collect per-image diagnostics and threshold-tuning arrays."""
+    """Bọc CopyMoveNoiseAnalyzer để ghi chép chi tiết từng ảnh, xuất heatmap và gom dữ liệu chọn ngưỡng."""
 
     def __init__(
         self,
@@ -178,6 +180,7 @@ class Recorder(BaseForensicAnalyzer):
         keep_for_tuning: bool = False,
         heatmap_dir: Path | None = None,
     ):
+        """Khởi tạo Recorder gắn với bộ phân tích lõi, dataset Tracked và cấu hình ghi log/heatmap."""
         self.inner = inner
         self.tracked = tracked
         self.pixel_threshold = pixel_threshold
@@ -190,6 +193,7 @@ class Recorder(BaseForensicAnalyzer):
         self.tuning_pixel_pairs: list[tuple[np.ndarray, np.ndarray]] = []
 
     def analyze(self, image: LoadedImage):
+        """Chạy phân tích ảnh, ghi nhận chỉ số riêng của từng thuật toán, tính metric mức pixel và lưu heatmap nếu cần."""
         result = self.inner.analyze(image)
         sample = self.tracked.current
         row: dict = {
@@ -198,7 +202,7 @@ class Recorder(BaseForensicAnalyzer):
             "repetitive_suspected": result.details.get("repetitive_pattern_suspected"),
         }
 
-        # Record method-specific forensic facts when available.
+        # Lưu thêm các thông số chẩn đoán đặc trưng của từng phương pháp nếu có trong kết quả.
         if "block_dct" in result.details:
             bd = result.details["block_dct"]
             row["dominant_pairs"] = bd.get("dominant_pairs")
@@ -250,7 +254,7 @@ class Recorder(BaseForensicAnalyzer):
 
 
 def select_best_thresholds(recorder: Recorder) -> dict:
-    """Grid-search optimal F1 thresholds on validation split only."""
+    """Tìm lưới ngưỡng tối ưu F1 (0.05..0.95) ở cả mức ảnh và mức pixel chỉ trên tập validation."""
     grid = [round(0.05 * i, 2) for i in range(1, 20)]
     best_img_t, best_img_f1 = None, -1.0
     if recorder.tuning_scores:
@@ -279,6 +283,7 @@ def select_best_thresholds(recorder: Recorder) -> dict:
 
 
 def _git(*args: str) -> str:
+    """Chạy lệnh git tại thư mục mã nguồn để lấy thông tin commit/trạng thái; trả về 'unknown' nếu lỗi."""
     try:
         return subprocess.run(["git", *args], cwd=Path(__file__).resolve().parent,
                               capture_output=True, text=True, check=True).stdout.strip()
@@ -287,12 +292,13 @@ def _git(*args: str) -> str:
 
 
 def _revision() -> tuple[str, bool]:
+    """Lấy mã commit HEAD hiện tại và cờ cho biết cây làm việc có thay đổi chưa commit hay không."""
     return _git("rev-parse", "HEAD"), bool(_git("status", "--porcelain"))
 
 
 def _apply_lock(config_path: Path, effective: dict, *, variant: str, dataset: str,
                 manifest_hash: str, revision: str, require_clean: bool) -> None:
-    """A test run must consume the validation lock for this method and frozen manifest."""
+    """Xác thực tệp YAML khóa ngưỡng từ validation trước khi cho phép chạy đánh giá trên tập test."""
     lock = yaml.safe_load(config_path.read_text(encoding="utf-8")).get("provenance")
     if not isinstance(lock, dict) or not lock.get("validation_run_id"):
         raise ValueError("test requires a config generated by --select-thresholds on validation")
@@ -312,6 +318,7 @@ def _apply_lock(config_path: Path, effective: dict, *, variant: str, dataset: st
 
 
 def main(argv=None) -> int:
+    """Điểm vào CLI điều phối việc chuẩn bị CoMoFoD, chạy benchmark validation/test và xuất báo cáo + YAML khóa ngưỡng."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--stage-from", type=Path, help="raw CoMoFoD folder to stage by --manifest")
     parser.add_argument("--stage-root", type=Path, default=Path("data/raw"), help="destination root for staging")

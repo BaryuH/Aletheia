@@ -1,16 +1,14 @@
-"""Dense PatchMatch copy-move detection from scratch (Barnes 2009 + Cozzolino 2015 + Warped NCC).
+"""Phát hiện copy-move dày đặc bằng PatchMatch từ đầu (Barnes 2009 + Cozzolino 2015 + Warped NCC).
 
-Pipeline:
-1. Compute rotation-invariant Zernike moment magnitudes |Z_{n,m}| (order <= 4)
-   plus disk-averaged chroma (Cb, Cr) on a strided grid (stride=3).
-2. Run iterative PatchMatch with alternating scanline propagation using BOTH
-   4-direction unit steps AND Cozzolino's 1st-order affine predictor
-   (2*f(y-1) - f(y-2)), followed by exponentially shrinking random search.
-3. Apply 3x3 median filtering to the offset field, then closed-form Dense Linear
-   Fitting (DLF, 5x5 window) to isolate smooth affine regions with non-degenerate
-   Jacobian and high Laplacian texture energy (rejects smooth bokeh/sky).
-4. Fit a 6-DOF affine transform to each surviving component and verify with dense
-   warped zero-mean NCC + RGB MAD to eliminate false positives and produce sharp masks.
+Quy trình:
+1. Tính biên độ mô-men Zernike bất biến xoay |Z_{n,m}| (bậc <= 4) kết hợp trung bình màu
+   (Cb, Cr) trên lưới bước nhảy stride=3.
+2. Chạy PatchMatch lặp qua lại (quét xuôi/ngược) với cả bước lan truyền 4 hướng lân cận
+   VÀ bộ dự đoán affine bậc 1 của Cozzolino (2*f(y-1) - f(y-2)), kèm tìm kiếm ngẫu nhiên thu hẹp dần.
+3. Lọc trung vị 3x3 trên trường độ lệch, rồi chạy Dense Linear Fitting (DLF, cửa sổ 5x5) dạng đóng
+   để tìm vùng biến đổi affine mượt có Jacobian không suy biến và năng lượng Laplacian đủ cao.
+4. Khớp ma trận affine 6 bậc tự do (6-DOF) cho từng vùng ứng viên và kiểm chứng bằng warped
+   zero-mean NCC + RGB MAD để loại báo nhầm và tạo mặt nạ sắc nét.
 """
 
 from math import factorial
@@ -33,7 +31,7 @@ ZERNIKE_ORDERS = ((0, 0), (1, 1), (2, 0), (2, 2), (3, 1), (3, 3), (4, 0), (4, 2)
 
 
 def zernike_basis(patch_size: int = PATCH_SIZE) -> tuple[np.ndarray, np.ndarray]:
-    """Precompute unit-disk Zernike complex basis kernels V_{n,m}(rho, theta)."""
+    """Tính trước các hàm cơ sở phức Zernike V_{n,m}(rho, theta) trên đĩa đơn vị và mặt nạ hình tròn."""
     coords = np.linspace(-1.0, 1.0, patch_size)
     yy, xx = np.meshgrid(coords, coords, indexing="ij")
     rho = np.hypot(xx, yy)
@@ -64,7 +62,7 @@ def extract_zernike_grid(
     rgb: np.ndarray,
     stride: int = 3,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Compute rotation-invariant Zernike + chroma grid, variance, mean RGB, luma, and Laplacian."""
+    """Trích lưới đặc trưng Zernike bất biến xoay + màu (Cb, Cr), phương sai, RGB trung bình, độ sáng và Laplacian."""
     y, cb, cr = to_ycbcr(rgb)
     y_smooth = gaussian_blur(y, sigma=0.8)
     y_win = sliding_window_view(y_smooth, (PATCH_SIZE, PATCH_SIZE))[::stride, ::stride]
@@ -108,7 +106,7 @@ def _update_candidates(
     xx: np.ndarray,
     min_dist_sq: float,
 ) -> None:
-    """In-place vectorized candidate evaluation for a slice or full grid."""
+    """Đánh giá và cập nhật trực tiếp ứng viên láng giềng gần nhất (NNF) tốt hơn cho 1 lát cắt hoặc cả lưới."""
     gh, gw = feats.shape[:2]
     cy = np.clip(cand_y, 0, gh - 1)
     cx = np.clip(cand_x, 0, gw - 1)
@@ -133,7 +131,7 @@ def run_patchmatch(
     iterations: int = 6,
     seed: int = 0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Compute approximate self-nearest-neighbor field (nnf_y, nnf_x, best_dist)."""
+    """Chạy thuật toán PatchMatch xấp xỉ trường láng giềng gần nhất tự thân (nnf_y, nnf_x, best_dist)."""
     gh, gw = feats.shape[:2]
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:gh, 0:gw]
@@ -238,7 +236,7 @@ def run_patchmatch(
 
 
 def _median_filter_offset(nnf_y: np.ndarray, nnf_x: np.ndarray, radius: int = 1) -> tuple[np.ndarray, np.ndarray]:
-    """3x3 median filter on offset field (ty - y, tx - x) to remove isolated NNF jumps before DLF."""
+    """Lọc trung vị 3x3 trên trường vector dịch chuyển (ty - y, tx - x) để khử nhiễu nhảy cóc trước khi chạy DLF."""
     gh, gw = nnf_y.shape
     yy, xx = np.mgrid[0:gh, 0:gw]
     side = 2 * radius + 1
@@ -254,9 +252,9 @@ def dense_linear_fitting(
     nnf_x: np.ndarray,
     radius: int = 2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Closed-form local OLS affine fit of median-filtered NNF over (2r+1)x(2r+1) windows.
+    """Khớp tuyến tính dày đặc (DLF) nghiệm đóng trên cửa sổ (2r+1)x(2r+1) sau khi lọc trung vị NNF.
 
-    Returns (mean_squared_residual, jacobian_det, smooth_nnf_y, smooth_nnf_x).
+    Trả về (sai_số_bình_phương_trung_bình, định_thức_Jacobian, smooth_nnf_y, smooth_nnf_x).
     """
     smooth_y, smooth_x = _median_filter_offset(nnf_y, nnf_x, radius=1)
     side = 2 * radius + 1
@@ -265,6 +263,7 @@ def dense_linear_fitting(
     denom = float((dx_grid ** 2).sum())
 
     def _fit_one(field: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Khớp mặt phẳng tuyến tính cục bộ cho một thành phần tọa độ (y hoặc x) và trả về (MSE, đạo_hàm_y, đạo_hàm_x)."""
         padded = np.pad(field.astype(np.float64), radius, mode="edge")
         win = sliding_window_view(padded, (side, side))
         a0 = win.mean(axis=(2, 3))
@@ -281,7 +280,7 @@ def dense_linear_fitting(
 
 
 def _extract_components(mask: np.ndarray, min_area: int) -> list[list[tuple[int, int]]]:
-    """Extract 8-connected components with area >= min_area sorted largest-first."""
+    """Tách các thành phần liên thông 8 hướng có diện tích >= min_area, sắp xếp giảm dần theo kích thước."""
     if not mask.any():
         return []
     h, w = mask.shape
@@ -309,7 +308,7 @@ def _extract_components(mask: np.ndarray, min_area: int) -> list[list[tuple[int,
 
 
 def _refine_affine_translation(T: np.ndarray, src_xy: np.ndarray, rgb_f64: np.ndarray) -> np.ndarray:
-    """Snap stride-grid affine translation to pixel accuracy by minimizing RGB MAD over [-2..2]^2."""
+    """Tinh chỉnh thành phần tịnh tiến của ma trận affine về độ chính xác từng pixel bằng cực tiểu hóa RGB MAD trong [-2..2]^2."""
     h, w = rgb_f64.shape[:2]
     sx = np.clip(np.rint(src_xy[:, 0]), 0, w - 1).astype(np.intp)
     sy = np.clip(np.rint(src_xy[:, 1]), 0, h - 1).astype(np.intp)
@@ -334,7 +333,7 @@ def _refine_affine_translation(T: np.ndarray, src_xy: np.ndarray, rgb_f64: np.nd
 
 
 def _fit_component_affine(src_xy: np.ndarray, dst_xy: np.ndarray) -> np.ndarray | None:
-    """6-DOF affine OLS fit for one DLF component mapping src_xy -> dst_xy."""
+    """Ước lượng bình phương tối thiểu (OLS) ma trận affine 6 bậc tự do ánh xạ src_xy -> dst_xy cho một vùng DLF."""
     if src_xy.shape[0] < 4:
         return None
     design = np.column_stack((src_xy, np.ones(src_xy.shape[0], dtype=np.float64)))
@@ -363,7 +362,7 @@ def patchmatch_detect(
     min_area_cells: int = 9,
     seed: int = 0,
 ) -> Evidence:
-    """Detect translated or rotated copy-move regions via Zernike PatchMatch + DLF + Warped NCC."""
+    """Phát hiện vùng copy-move tịnh tiến hoặc xoay bằng Zernike PatchMatch + DLF + Warped NCC."""
     h, w = rgb.shape[:2]
     if min(h, w) < PATCH_SIZE * 4:
         return Evidence(score=None, heatmap=None, status="too_small")
@@ -385,7 +384,7 @@ def patchmatch_detect(
     std_grid = np.sqrt(np.maximum(var_grid, 0.0))
     std_diff = np.abs(std_grid - std_grid[nnf_y, nnf_x])
 
-    # Smoothness + non-degenerate Jacobian + Laplacian texture (kills bokeh ramps) + color/Zernike match.
+    # Lọc ứng viên: trường dịch chuyển mượt + Jacobian hợp lệ + có kết cấu Laplacian (loại bokeh) + khớp màu/Zernike.
     candidate = (
         (dlf_err <= max_dlf_err)
         & (np.abs(det_j) >= 0.35)
@@ -409,8 +408,8 @@ def patchmatch_detect(
             repetitive_pattern_suspected=False,
         )
 
-    # Verify each candidate DLF component by fitting its 6-DOF affine mapping and checking
-    # dense warped zero-mean NCC + RGB MAD (eliminates bokeh/foliage false positives).
+    # Kiểm chứng từng vùng ứng viên DLF bằng cách khớp affine 6-DOF và chạy warped zero-mean NCC + RGB MAD
+    # (loại bỏ báo nhầm ở nền bokeh/tán lá).
     rgb_f64 = rgb.astype(np.float64, copy=False)
     half_p = PATCH_SIZE / 2.0
     heatmap = np.zeros((h, w), dtype=np.float64)
@@ -452,8 +451,8 @@ def patchmatch_detect(
             repetitive_pattern_suspected=False,
         )
 
-    # NCC confidence is positive exactly on the seeded support of either endpoint.
-    # Count the union across accepted components before blur spreads that support.
+    # Độ tin cậy NCC dương đúng tại vùng pixel đã kiểm chứng ở cả hai đầu nguồn/đích.
+    # Đếm hợp (union) các pixel được chấp nhận trước khi làm mờ Gaussian lan rộng viền.
     confirmed_total = np.count_nonzero(heatmap)
     heatmap = gaussian_blur(heatmap, sigma=1.5)
     peak = float(heatmap.max())
