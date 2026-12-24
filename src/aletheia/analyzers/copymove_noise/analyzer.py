@@ -6,6 +6,8 @@ noise inconsistency and Bayer CFA demosaicing trace). Each method can also
 be instantiated and benchmarked independently via `methods=(...)`.
 """
 
+from collections.abc import Callable
+
 import numpy as np
 
 from aletheia.core.base import BaseForensicAnalyzer
@@ -29,11 +31,19 @@ MIN_DIM = 64
 class CopyMoveNoiseAnalyzer(BaseForensicAnalyzer):
     name = "copymove_noise"
 
-    def __init__(self, methods: tuple[str, ...] = METHODS, name: str | None = None):
+    def __init__(
+        self, methods: tuple[str, ...] = METHODS, name: str | None = None,
+        *, on_method: Callable[[str], None] | None = None,
+    ):
+        """Khởi tạo bộ phân tích với tập phương pháp con được chọn và tên biến thể (tùy chọn).
+
+        Nếu có, on_method nhận tên từng phương pháp ngay trước khi chạy.
+        """
         unknown = set(methods) - set(METHODS)
         if not methods or unknown:
             raise ValueError(f"choose methods from {METHODS}")
         self.methods = tuple(methods)
+        self.on_method = on_method
         if name:
             self.name = name  # e.g. "cm_block_dct", to benchmark one variant independently
 
@@ -60,6 +70,8 @@ class CopyMoveNoiseAnalyzer(BaseForensicAnalyzer):
         noise_maps: list[np.ndarray] = []
 
         for method in self.methods:
+            if self.on_method is not None:
+                self.on_method(method)
             ev: Evidence = runners[method]()
             details[method] = {"score": ev.score, **ev.details}
             if ev.score is None or ev.heatmap is None:

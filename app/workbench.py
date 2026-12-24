@@ -81,12 +81,16 @@ def _decode(raw: bytes) -> LoadedImage:
 def inspect_image(
     raw: bytes, ai: AIDeepAnalyzer | None, on_step: Callable[[str], None] | None = None,
 ) -> tuple[LoadedImage, dict[str, ForensicResult], ForensicResult, float]:
-    """Score in stored orientation; an unavailable AI abstains, never votes zero."""
+    """Score in stored orientation; an unavailable AI abstains, never votes zero.
+
+    on_step announces analyzers and the individual copy/noise methods as they start.
+    """
     image = _decode(raw)
     mode = "without_ai" if ai is None else "with_ai"
     threshold = _reference("locks.json")["autosplice"][mode]["threshold"]
     results = {}
-    for analyzer in (JpegStructAnalyzer(), CopyMoveNoiseAnalyzer(), AIDeepAnalyzer() if ai is None else ai):
+    copy_move = CopyMoveNoiseAnalyzer(on_method=on_step)
+    for analyzer in (JpegStructAnalyzer(), copy_move, AIDeepAnalyzer() if ai is None else ai):
         if on_step is not None:
             on_step(analyzer.name)
         results[analyzer.name] = analyzer.analyze(image)
